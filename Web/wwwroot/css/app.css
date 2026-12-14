@@ -39,7 +39,7 @@ select, input, textarea { background: var(--code); color: var(--text); border: 1
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.accent { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.card { background: var(--bg1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.card { display: block; color: inherit; text-decoration: none; background: var(--bg1); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
 .card.alt { background: var(--bg2); }
 .card.warn { background: var(--bg2); border-color: var(--bad); }
 .card.link { cursor: pointer; display: block; color: inherit; text-decoration: none; }

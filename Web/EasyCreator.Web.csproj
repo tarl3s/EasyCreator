@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
 
-  <!-- EasyCreator in the browser (Blazor WebAssembly). It compiles the same lessons, exercise generators and
-       interpreters as the Windows app (linked from the folders above); only the pages are its own. -->
+  <!-- EasyCreator in the browser (Blazor WebAssembly). The lessons, exercise generators and interpreters are the
+       Windows app's own code (Core/ project, linked from the folders above); only the pages are the site's own.
+       C# (Roslyn, CSharp/ project) is downloaded only when someone first runs C#. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -10,27 +11,48 @@
     <AssemblyName>EasyCreator.Web</AssemblyName>
     <Version>0.3.0</Version>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
-    <!-- Warnings already present in the shared code are the desktop project's business. -->
-    <NoWarn>$(NoWarn);CS0219;CS8321;CS8625;CS0028;CS0168;CA1416</NoWarn>
+    <!-- Keep .NET's real exception messages ("Attempted to divide by zero.") instead of resource keys: students read them. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\Core\**\*.cs" LinkBase="Shared\Core" />
-    <Compile Include="..\CInterp\**\*.cs" LinkBase="Shared\CInterp" />
-    <Compile Include="..\Exercises\**\*.cs" LinkBase="Shared\Exercises" />
-    <Compile Include="..\Runners\RunnerUtil.cs;..\Runners\JsRunner.cs;..\Runners\PythonErrors.cs" LinkBase="Shared\Runners" />
+    <!-- Sub-projects and the editor's npm folder are not part of this project's own sources. -->
+    <Compile Remove="Core\**;CSharp\**;editor\**" />
+    <None Remove="Core\**;CSharp\**;editor\**" />
+    <Content Remove="Core\**;CSharp\**;editor\**" />
+    <EmbeddedResource Remove="Core\**;CSharp\**;editor\**" />
     <!-- Lessons and translations are embedded and written to the browser's in-memory disk at startup (WebBoot),
-         so ContentStore and L read them exactly like the desktop app does. -->
+         so ContentStore and L read them exactly like the Windows app does. -->
     <EmbeddedResource Include="..\Content\**\*.json" LogicalName="data/Content/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\Lang\*.json" LogicalName="data/Lang/%(Filename)%(Extension)" WithCulture="false" />
-    <None Remove="editor\**" />
-    <Content Remove="editor\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Jint" Version="4.17.0" />
+    <ProjectReference Include="Core\EasyCreator.Web.Core.csproj" />
+    <ProjectReference Include="CSharp\EasyCreator.Web.CSharp.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.*" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.*" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Downloaded on the first C# run (CSharpLoader). -->
+    <BlazorWebAssemblyLazyLoad Include="EasyCreator.Web.CSharp.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.wasm" />
+    <BlazorWebAssemblyLazyLoad Include="Microsoft.CodeAnalysis.CSharp.wasm" />
+    <!-- Reached by reflection only (the C# runner, the exercise generators): keep them whole when trimming. -->
+    <TrimmerRootAssembly Include="EasyCreator.Web.CSharp" />
+    <TrimmerRootAssembly Include="EasyCreator.Web.Core" />
+    <!-- Student C# programs may call any of these, so the trimmer must not remove what the site itself never uses
+         (Console.ReadLine, most of LINQ and the collections…). -->
+    <TrimmerRootAssembly Include="System.Private.CoreLib" />
+    <TrimmerRootAssembly Include="System.Runtime" />
+    <TrimmerRootAssembly Include="System.Console" />
+    <TrimmerRootAssembly Include="System.Collections" />
+    <TrimmerRootAssembly Include="System.Collections.Concurrent" />
+    <TrimmerRootAssembly Include="System.Linq" />
+    <TrimmerRootAssembly Include="System.Runtime.Numerics" />
+    <TrimmerRootAssembly Include="System.Text.RegularExpressions" />
+    <TrimmerRootAssembly Include="System.Memory" />
   </ItemGroup>
 
 </Project>

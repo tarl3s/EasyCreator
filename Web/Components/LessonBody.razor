@@ -179,7 +179,7 @@
     protected override void OnAfterRender(bool first)
     {
         // Start downloading Python while the student reads the lesson.
-        if (first && _runner is PyodideRunner py) _ = py.PreloadAsync();
+        if (first) WebBoot.Preload(_runner);
     }
 
     void CodeChanged(string text)

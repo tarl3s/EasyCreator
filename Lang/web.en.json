@@ -14,5 +14,7 @@
   "em breve na web": "coming soon on the web",
   "Termine a lição anterior para liberar esta.": "Finish the previous lesson to unlock this one.",
   "Não foi possível baixar o Python: {0}. Confira a internet e tente de novo.": "Could not download Python: {0}. Check your internet connection and try again.",
-  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Downloading Python (first time only, about 10 MB)…"
+  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Downloading Python (first time only, about 10 MB)…",
+  "Baixando o compilador C# (só na primeira vez, uns 5 MB)…": "Downloading the C# compiler (first time only, about 5 MB)…",
+  "Não foi possível baixar o compilador C#: {0}. Confira a internet e tente de novo.": "Could not download the C# compiler: {0}. Check your internet connection and try again."
 }

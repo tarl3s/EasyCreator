@@ -14,5 +14,7 @@
   "em breve na web": "pronto en la web",
   "Termine a lição anterior para liberar esta.": "Termina la lección anterior para desbloquear esta.",
   "Não foi possível baixar o Python: {0}. Confira a internet e tente de novo.": "No se pudo descargar Python: {0}. Revisa tu conexión a internet e inténtalo de nuevo.",
-  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Descargando Python (solo la primera vez, unos 10 MB)…"
+  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Descargando Python (solo la primera vez, unos 10 MB)…",
+  "Baixando o compilador C# (só na primeira vez, uns 5 MB)…": "Descargando el compilador de C# (solo la primera vez, unos 5 MB)…",
+  "Não foi possível baixar o compilador C#: {0}. Confira a internet e tente de novo.": "No se pudo descargar el compilador de C#: {0}. Revisa tu conexión a internet e inténtalo de nuevo."
 }

@@ -19,6 +19,7 @@
             $"enFiles={(System.IO.Directory.Exists(langDir) ? System.IO.Directory.GetFiles(langDir, "*.en.json").Length : -1)} dict={L.Dictionary("en").Count} sample={L.T("← Voltar")}");
         if (Quick) { Log("DONE"); return; }
         await PythonCases();
+        await CSharpCases();
         var total = System.Diagnostics.Stopwatch.StartNew();
         int lessonsOk = 0, lessonsBad = 0, exOk = 0, exBad = 0, drawn = 0, drawBad = 0;
         foreach (var t in ContentStore.Tracks)
@@ -71,6 +72,28 @@
         await Case("too much output", "while True:\n    print('x' * 1000)", "", r => !r.Ok && r.Error == Runners.RunnerUtil.OutputLimitMessage);
         await Case("deep recursion", "def f(n):\n    return 0 if n == 0 else 1 + f(n - 1)\nprint(f(900))", "", r => r.Ok && r.Stdout.Trim() == "900");
         Log($"python cases done in {sw.Elapsed.TotalSeconds:0}s");
+    }
+
+    /// <summary>C# in one browser thread: the inserted guards must stop endless loops and runaway recursion.</summary>
+    async Task CSharpCases()
+    {
+        var cs = WebBoot.CSharp;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        async Task Case(string name, string code, string stdin, Func<RunResult, bool> ok)
+        {
+            var r = await cs.RunAsync(code, stdin, TimeSpan.FromSeconds(2));
+            bool pass = ok(r);
+            Log($"{(pass ? "CS ok  " : "CS FAIL")} {name}: ok={r.Ok} out=[{(r.Stdout.Length > 60 ? r.Stdout[..60] + "…" : r.Stdout).Trim()}] err=[{(r.Error.Length > 140 ? r.Error[..140] : r.Error).Replace('\n', ' ')}] {r.Elapsed.TotalMilliseconds:0}ms");
+        }
+        await Case("hello (first run downloads the compiler)", "int n = int.Parse(Console.ReadLine());\nConsole.WriteLine($\"cs {n * 2}\");", "21", r => r.Ok && r.Stdout.Trim() == "cs 42");
+        await Case("endless loop times out", "while (true) { }", "", r => !r.Ok && Runners.RunnerUtil.IsTimeout(r.Error, TimeSpan.FromSeconds(2)));
+        await Case("works again after a timeout", "Console.WriteLine(Enumerable.Range(0, 10).Sum());", "", r => r.Ok && r.Stdout.Trim() == "45");
+        await Case("compile error", "Console.WriteLine(\"a\")", "", r => !r.Ok && r.Error.Contains("CS1002"));
+        await Case("runtime error line", "int a = 1;\nint b = 0;\nConsole.WriteLine(a / b);", "", r => !r.Ok && r.Error.Contains("DivideByZeroException"));
+        await Case("input past the end", "string s = Console.ReadLine();\nConsole.WriteLine(s.Length);", "", r => !r.Ok && r.Error.Contains("NullReferenceException"));
+        await Case("runaway recursion", "int F(int n) => F(n + 1);\nConsole.WriteLine(F(0));", "", r => !r.Ok);
+        await Case("class and Main", "class P { static void Main() { var l = new List<int> { 3, 1, 2 }; l.Sort(); Console.WriteLine(string.Join(\",\", l)); } }", "", r => r.Ok && r.Stdout.Trim() == "1,2,3");
+        Log($"csharp cases done in {sw.Elapsed.TotalSeconds:0}s");
     }
 
     static string First(List<TestResult> r)

@@ -68,7 +68,15 @@ internal sealed class __EcTimeout : System.Exception
 }
 """;
 
-    private static readonly Lazy<List<MetadataReference>> References = new(LoadReferences, true);
+    private static Lazy<List<MetadataReference>> References = new(LoadReferences, true);
+
+    /// <summary>Compiles against these assemblies instead of the running .NET's own files (the browser has no
+    /// files: the web version passes the reference assemblies it downloads).</summary>
+    public static void UseReferences(IEnumerable<MetadataReference> references)
+    {
+        var list = references.ToList();
+        References = new Lazy<List<MetadataReference>>(() => list, true);
+    }
 
     private sealed record Compiled(byte[]? Image, string Error);
 
@@ -133,9 +141,12 @@ internal sealed class __EcTimeout : System.Exception
     {
         var stdout = new CappedWriter();
         var stderr = new CappedWriter(20_000);
-        var alc = new AssemblyLoadContext("ec-csharp", isCollectible: true);
+        // WebAssembly cannot unload assemblies: there each run's small program simply stays loaded.
+        bool collectible = !OperatingSystem.IsBrowser();
+        var alc = new AssemblyLoadContext("ec-csharp", isCollectible: collectible);
         TextWriter oldOut = Console.Out, oldErr = Console.Error;
-        TextReader oldIn = Console.In;
+        // The browser has no console input to read (Console.In throws there): nothing to restore.
+        TextReader oldIn = OperatingSystem.IsBrowser() ? TextReader.Null : Console.In;
         try
         {
             var asm = alc.LoadFromStream(new MemoryStream(image));
@@ -193,7 +204,7 @@ internal sealed class __EcTimeout : System.Exception
             Console.SetOut(oldOut);
             Console.SetError(oldErr);
             Console.SetIn(oldIn);
-            alc.Unload();
+            if (collectible) alc.Unload();
         }
     }
 

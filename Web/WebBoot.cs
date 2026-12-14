@@ -1,5 +1,6 @@
 using System.IO;
 using EasyCreator.Runners;
+using Microsoft.AspNetCore.Components.WebAssembly.Services;
 using Microsoft.JSInterop;
 
 namespace EasyCreator.Web;
@@ -10,7 +11,7 @@ public static class WebBoot
 {
     const string ProgressKey = "easycreator-progress";
 
-    public static void Start(IJSInProcessRuntime js)
+    public static void Start(IJSInProcessRuntime js, LazyAssemblyLoader loader)
     {
         var asm = typeof(WebBoot).Assembly;
         foreach (var name in asm.GetManifestResourceNames())
@@ -34,12 +35,14 @@ public static class WebBoot
             try { js.InvokeVoid("localStorage.setItem", ProgressKey, File.ReadAllText(Progress.FilePath)); } catch { }
         };
         Python = new PyodideRunner(js);
+        CSharp = new CSharpLoader(loader);
         L.Init();
     }
 
     static readonly JsRunner Js = new();
     static readonly CInterp.CRunner C = new();
     public static PyodideRunner Python { get; private set; } = null!;
+    public static CSharpLoader CSharp { get; private set; } = null!;
 
     /// <summary>The runner for a language in the browser; null while it is not available on the web yet.</summary>
     public static ILanguageRunner? RunnerFor(string language) => language switch
@@ -47,14 +50,24 @@ public static class WebBoot
         "javascript" => Js,
         "c" => C,
         "python" => Python,
+        "csharp" => CSharp,
         _ => null,
     };
 
-    /// <summary>What to show while code runs: the first Python run also downloads Python (about 10 MB, once).</summary>
-    public static async Task<string> RunningMessage(ILanguageRunner runner, string normal) =>
-        runner is PyodideRunner py && !await py.IsReadyAsync()
-            ? L.T("Baixando o Python (só na primeira vez, uns 10 MB)…")
-            : normal;
+    /// <summary>What to show while code runs: the first run also downloads Python or the C# compiler (once).</summary>
+    public static async Task<string> RunningMessage(ILanguageRunner runner, string normal) => runner switch
+    {
+        PyodideRunner py when !await py.IsReadyAsync() => L.T("Baixando o Python (só na primeira vez, uns 10 MB)…"),
+        CSharpLoader cs when !cs.IsReady => L.T("Baixando o compilador C# (só na primeira vez, uns 5 MB)…"),
+        _ => normal,
+    };
+
+    /// <summary>Starts downloading what this language needs while the student reads (Python, the C# compiler).</summary>
+    public static void Preload(ILanguageRunner? runner)
+    {
+        if (runner is PyodideRunner py) _ = py.PreloadAsync();
+        else if (runner is CSharpLoader cs) _ = cs.LoadAsync().ContinueWith(_ => { }, TaskScheduler.Default);
+    }
 
     public static bool IsRobotics(Track t) => t.Area == "robotics";
 }

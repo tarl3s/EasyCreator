@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- C# for the web version: the desktop runner (Roslyn) plus the .NET reference assemblies it compiles against.
+       The site downloads this assembly and Roslyn only when someone first runs C# (lazy loading). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EasyCreator.Web.CSharp</RootNamespace>
+    <AssemblyName>EasyCreator.Web.CSharp</AssemblyName>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <RefPackDir>$(NetCoreTargetingPackRoot)\Microsoft.NETCore.App.Ref\$(BundledNETCoreAppPackageVersion)\ref\$(TargetFramework)</RefPackDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Runners\CSharpRunner.cs" LinkBase="Shared\Runners" />
+    <EmbeddedResource Include="$(RefPackDir)\*.dll" LogicalName="refs/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\EasyCreator.Web.Core.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+  </ItemGroup>
+
+  <Target Name="CheckRefPack" BeforeTargets="Build">
+    <Error Condition="!Exists('$(RefPackDir)')" Text="Reference assemblies not found at $(RefPackDir)" />
+  </Target>
+
+</Project>

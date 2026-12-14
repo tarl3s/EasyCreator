@@ -119,7 +119,7 @@
 
     protected override void OnAfterRender(bool first)
     {
-        if (first && _runner is PyodideRunner py) _ = py.PreloadAsync();
+        if (first) WebBoot.Preload(_runner);
     }
 
     void Generate()

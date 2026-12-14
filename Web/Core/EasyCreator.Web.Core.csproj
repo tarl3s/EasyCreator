@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The desktop app's lessons, exercise generators, interpreters and runners, compiled for the browser.
+       Both the site (../EasyCreator.Web.csproj) and the lazily loaded C# runner (../CSharp) use this one copy. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EasyCreator</RootNamespace>
+    <AssemblyName>EasyCreator.Web.Core</AssemblyName>
+    <NoWarn>$(NoWarn);CS0219;CS8321;CS8625;CS0028;CS0168;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Core\**\*.cs" LinkBase="Shared\Core" />
+    <Compile Include="..\..\CInterp\**\*.cs" LinkBase="Shared\CInterp" />
+    <Compile Include="..\..\Exercises\**\*.cs" LinkBase="Shared\Exercises" />
+    <Compile Include="..\..\Runners\RunnerUtil.cs;..\..\Runners\JsRunner.cs;..\..\Runners\PythonErrors.cs" LinkBase="Shared\Runners" />
+    <InternalsVisibleTo Include="EasyCreator.Web" />
+    <InternalsVisibleTo Include="EasyCreator.Web.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jint" Version="4.17.0" />
+  </ItemGroup>
+
+</Project>
