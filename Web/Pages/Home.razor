@@ -1,0 +1,43 @@
+@page "/"
+
+<PageTitle>EasyCreator</PageTitle>
+
+<div class="head">
+    <h1>EasyCreator</h1>
+    <div class="sub">@L.T("Aprenda programação, robótica e engenharia, um desafio de cada vez.")</div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="row" style="justify-content:space-between">
+        <div>
+            <div style="font-size:20px;font-weight:600;color:var(--accent)">🧪 Sandbox</div>
+            <div class="dim">@L.T("Modo livre: programe em qualquer linguagem ou monte um circuito e teste no simulador.")</div>
+        </div>
+        <a class="btn accent" href="sandbox">@L.T("🧪 Abrir Sandbox")</a>
+    </div>
+</div>
+
+<div class="grid3">
+    @foreach (var a in Areas.All)
+    {
+        var tracks = ContentStore.InArea(a.Id).ToList();
+        int done = tracks.Sum(t => Progress.Current.DoneCount(t)), total = tracks.Sum(t => t.Lessons.Count);
+        bool soon = a.Id == "robotics";
+        <a class="card link area-card @(soon ? "locked" : "")" href="@(soon ? null : "area/" + a.Id)">
+            <h2>@($"{a.Icon} {L.T(a.Title)}")@if (soon) { <span class="badge">@L.T("em breve na web")</span> }</h2>
+            <div class="sub">@L.T(a.Description)</div>
+            <div class="bar"><div style="width:@Pct(done, total)"></div></div>
+            <div class="small dim">@L.F("{0} de {1} desafios", done, total)</div>
+        </a>
+    }
+</div>
+
+@if (ContentStore.Errors.Count > 0)
+{
+    <p class="bad">⚠ @string.Join("\n", ContentStore.Errors)</p>
+}
+
+@code {
+    internal static string Pct(int value, int max) =>
+        (max == 0 ? 0 : 100.0 * value / max).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+}

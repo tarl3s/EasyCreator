@@ -27,6 +27,9 @@ public sealed class Progress
     /// <summary>Set by --snap so the visual review never writes into the real progress file.</summary>
     public static bool ReadOnly { get; set; }
 
+    /// <summary>Raised after the file is written (the web version copies it into the browser's storage).</summary>
+    public static event Action? Saved;
+
     public void Save()
     {
         if (ReadOnly) return;
@@ -36,6 +39,7 @@ public sealed class Progress
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(this));
             File.Move(tmp, FilePath, true);
+            Saved?.Invoke();
         }
         catch { }
     }

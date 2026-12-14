@@ -3,3 +3,4 @@ obj/
 publish/
 *.user
 .vs/
+Web/editor/node_modules/

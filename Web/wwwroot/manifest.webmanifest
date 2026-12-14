@@ -1,0 +1,11 @@
+{
+  "name": "EasyCreator",
+  "short_name": "EasyCreator",
+  "description": "Aprenda programação, robótica e engenharia, um desafio de cada vez.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141418",
+  "theme_color": "#141418",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}

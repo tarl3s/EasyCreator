@@ -1,0 +1,36 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject NavigationManager Nav
+
+<header class="topbar">
+    <a class="brand" href="./"><img src="icon-192.png" alt="" /> EasyCreator</a>
+    <label class="lang">
+        <span aria-hidden="true">🌐</span>
+        <select value="@L.Lang" @onchange="ChangeLanguage" aria-label="Language">
+            @foreach (var (id, name) in L.Languages)
+            {
+                <option value="@id">@name</option>
+            }
+        </select>
+    </label>
+</header>
+<main class="page" @key="L.Lang">
+    @Body
+</main>
+
+@code {
+    protected override void OnInitialized() => L.Changed += OnLanguage;
+
+    void ChangeLanguage(ChangeEventArgs e)
+    {
+        if (e.Value is string code && code != L.Lang) L.Set(code);
+    }
+
+    void OnLanguage()
+    {
+        Nav.NavigateTo("./");
+        StateHasChanged();
+    }
+
+    public void Dispose() => L.Changed -= OnLanguage;
+}

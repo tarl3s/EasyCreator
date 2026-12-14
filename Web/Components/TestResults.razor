@@ -1,0 +1,28 @@
+@* Grader results: headline plus each test (inputs/expected/actual for visible failures). *@
+
+@if (Results != null)
+{
+    bool all = Grader.AllPassed(Results);
+    <div class="@(all ? "good" : "bad")" style="font-size:16px;font-weight:600">
+        @(all ? L.T("🎉 Tudo certo!") : L.F("{0} de {1} testes passaram", Results.Count(t => t.Passed), Results.Count))
+    </div>
+    @foreach (var t in Results.Where(t => ShowAll || !t.Passed).Take(ShowAll ? int.MaxValue : 1))
+    {
+        <div style="margin-top:6px">
+            <div class="@(t.Passed ? "good" : "bad")"><strong>@((t.Passed ? "✓ " : "✗ ") + (t.Hidden ? L.F("Teste {0} (oculto)", t.Index + 1) : L.F("Teste {0}", t.Index + 1)))</strong></div>
+            @if (!t.Passed && !t.Hidden)
+            {
+                @if (t.Input.Length > 0) { <div class="mono">@(L.T("Entrada:") + "\n" + t.Input)</div> }
+                <div class="mono">@(L.T("Esperado:") + "\n" + t.Expected)</div>
+                <div class="mono">@(L.T("Seu programa:") + "\n" + t.Actual)</div>
+            }
+            @if (!t.Passed && t.Error.Length > 0) { <div class="bad small">@t.Error</div> }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public List<TestResult>? Results { get; set; }
+    /// <summary>Lessons list every test; exercises show only the first failure.</summary>
+    [Parameter] public bool ShowAll { get; set; } = true;
+}

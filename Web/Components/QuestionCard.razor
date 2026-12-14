@@ -1,0 +1,43 @@
+@* One question: "choice" (radio buttons), "number" (box + unit) or "text" (what the program prints). *@
+
+<div class="q">
+    @if (Title.Length > 0) { <div class="small dim"><strong>@Title</strong></div> }
+    @if (ShowPrompt) { <div class="md">@Md.Html(Q.Prompt)</div> }
+    @if (Q.Kind == "choice")
+    {
+        @for (int i = 0; i < Q.Options.Count; i++)
+        {
+            var index = i.ToString();
+            <label class="opt">
+                <input type="radio" name="@_group" checked="@(Answer == index)" @onchange="() => Set(index)" />
+                <span>@Q.Options[i]</span>
+            </label>
+        }
+    }
+    else if (Q.Kind == "text")
+    {
+        <div class="small dim">@L.T("O que o programa escreve?")</div>
+        <textarea class="stdin" value="@Answer" @oninput="e => Set(e.Value as string ?? string.Empty)" spellcheck="false"></textarea>
+    }
+    else
+    {
+        <div class="row">
+            <input class="num" inputmode="decimal" value="@Answer" @oninput="e => Set(e.Value as string ?? string.Empty)" />
+            @if (Q.Unit.Length > 0) { <span class="dim">@Q.Unit</span> }
+        </div>
+    }
+    @Feedback
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Question Q { get; set; } = null!;
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public bool ShowPrompt { get; set; } = true;
+    [Parameter] public string Answer { get; set; } = "";
+    [Parameter] public EventCallback<string> AnswerChanged { get; set; }
+    [Parameter] public RenderFragment? Feedback { get; set; }
+
+    readonly string _group = "q" + Guid.NewGuid().ToString("N");
+
+    Task Set(string v) { Answer = v; return AnswerChanged.InvokeAsync(v); }
+}

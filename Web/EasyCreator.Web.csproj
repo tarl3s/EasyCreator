@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- EasyCreator in the browser (Blazor WebAssembly). It compiles the same lessons, exercise generators and
+       interpreters as the Windows app (linked from the folders above); only the pages are its own. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EasyCreator.Web</RootNamespace>
+    <AssemblyName>EasyCreator.Web</AssemblyName>
+    <Version>0.3.0</Version>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- Warnings already present in the shared code are the desktop project's business. -->
+    <NoWarn>$(NoWarn);CS0219;CS8321;CS8625;CS0028;CS0168;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Core\**\*.cs" LinkBase="Shared\Core" />
+    <Compile Include="..\CInterp\**\*.cs" LinkBase="Shared\CInterp" />
+    <Compile Include="..\Exercises\**\*.cs" LinkBase="Shared\Exercises" />
+    <Compile Include="..\Runners\RunnerUtil.cs;..\Runners\JsRunner.cs" LinkBase="Shared\Runners" />
+    <!-- Lessons and translations are embedded and written to the browser's in-memory disk at startup (WebBoot),
+         so ContentStore and L read them exactly like the desktop app does. -->
+    <EmbeddedResource Include="..\Content\**\*.json" LogicalName="data/Content/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="..\Lang\*.json" LogicalName="data/Lang/%(Filename)%(Extension)" WithCulture="false" />
+    <None Remove="editor\**" />
+    <Content Remove="editor\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jint" Version="4.17.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.*" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

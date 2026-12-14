@@ -8,6 +8,8 @@
 
 Descompacte em qualquer pasta e abra o `EasyCreator.exe`. Não precisa instalar nada, nem o .NET.
 
+**🌐 Ou use no navegador, no computador ou no celular:** [tarl3s.github.io/EasyCreator](https://tarl3s.github.io/EasyCreator/) — lições, perguntas e o gerador de exercícios, com JavaScript e C rodando na própria página. Python, C#, o simulador de Arduino e os laboratórios estão chegando à versão web; por enquanto eles precisam do app para Windows.
+
 ## O que tem dentro
 
 | Área | Trilhas | Como você pratica |

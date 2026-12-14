@@ -12,11 +12,20 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AvalonEdit" Version="6.3.0.90" />
     <Resource Include="EasyCreator.ico" />
     <PackageReference Include="IronPython" Version="3.4.2" />
     <PackageReference Include="IronPython.StdLib" Version="3.4.2" />
     <PackageReference Include="Jint" Version="4.17.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The web version (Web/) is its own project; it links the shared folders from here. -->
+    <Compile Remove="Web/**" />
+    <None Remove="Web/**" />
+    <Page Remove="Web/**" />
+    <Content Remove="Web/**" />
   </ItemGroup>
 
   <ItemGroup>

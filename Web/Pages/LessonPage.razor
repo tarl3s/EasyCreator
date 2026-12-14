@@ -1,0 +1,23 @@
+@page "/lesson/{TrackId}/{Index:int}"
+
+@if (_track == null || Index < 0 || Index >= _track.Lessons.Count)
+{
+    <p class="bad">@L.T("Lição não encontrada.")</p>
+}
+else if (!Progress.Current.IsUnlocked(_track, Index))
+{
+    <p>@L.T("Termine a lição anterior para liberar esta.") <a href="track/@_track.Id">@L.T("← Trilha")</a></p>
+}
+else
+{
+    <PageTitle>@_track.Lessons[Index].Title · EasyCreator</PageTitle>
+    <LessonBody @key="@($"{TrackId}/{Index}")" Track="_track" Index="Index" />
+}
+
+@code {
+    [Parameter] public string TrackId { get; set; } = "";
+    [Parameter] public int Index { get; set; }
+    Track? _track;
+
+    protected override void OnParametersSet() => _track = ContentStore.Find(TrackId);
+}

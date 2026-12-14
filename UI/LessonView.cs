@@ -12,7 +12,7 @@ public sealed partial class LessonView : Grid, IDisposable
     readonly Track _track;
     readonly Lesson _lesson;
     readonly int _index;
-    readonly TextBox _code = Ui.CodeBox();
+    readonly CodeEditor _code;
     readonly TextBox _stdin = Ui.CodeBox();
     readonly TextBox _output = Ui.CodeBox(readOnly: true);
     readonly StackPanel _results = new();
@@ -26,6 +26,7 @@ public sealed partial class LessonView : Grid, IDisposable
     public LessonView(MainWindow w, Track track, int index, bool sandbox = false)
     {
         _w = w; _track = track; _index = index; _lesson = track.Lessons[index]; _sandbox = sandbox;
+        _code = new CodeEditor(track.Language);
         Margin = new Thickness(20);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star), MinWidth = 320 });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
@@ -39,7 +40,6 @@ public sealed partial class LessonView : Grid, IDisposable
         BuildRight();
 
         _code.Text = Progress.Current.Code.TryGetValue(Progress.Key(_track, _lesson), out var saved) ? saved : _lesson.Starter;
-        _code.PreviewKeyDown += CodeKeys;
         _code.TextChanged += (_, _) => Progress.Current.Code[Progress.Key(_track, _lesson)] = _code.Text;
     }
 
@@ -103,32 +103,6 @@ public sealed partial class LessonView : Grid, IDisposable
         if (bottom is FrameworkElement fe) fe.Margin = new Thickness(0, 8, 0, 0);
         g.Children.Add(bottom);
         return g;
-    }
-
-    /// <summary>Tab indents with 4 spaces; Enter keeps the indentation of the current line.</summary>
-    void CodeKeys(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Tab)
-        {
-            int at = _code.CaretIndex;
-            _code.SelectedText = "";
-            _code.Text = _code.Text.Insert(at, "    ");
-            _code.CaretIndex = at + 4;
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter)
-        {
-            int at = _code.CaretIndex;
-            int start = _code.Text.LastIndexOf('\n', Math.Max(0, at - 1)) + 1;
-            int n = 0;
-            while (start + n < at && _code.Text[start + n] == ' ') n++;
-            string indent = new(' ', n);
-            if (at > 0 && (_code.Text[at - 1] == '{' || _code.Text[at - 1] == ':')) indent += "    ";
-            _code.SelectedText = "";
-            _code.Text = _code.Text.Insert(at, "\n" + indent);
-            _code.CaretIndex = at + 1 + indent.Length;
-            e.Handled = true;
-        }
     }
 
     void Finished() => LessonText.Finished(_w, _track, _index, _results);

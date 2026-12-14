@@ -75,6 +75,14 @@ internal static class RunnerUtil
     public static Task<T> RunOnThread<T>(Func<T> body, string name, out Thread thread, int stackBytes = StackBytes)
     {
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (OperatingSystem.IsBrowser())
+        {
+            // The browser (WebAssembly) has one thread: run inline. Timeouts still hold (each runner checks its deadline).
+            thread = Thread.CurrentThread;
+            try { tcs.TrySetResult(body()); }
+            catch (Exception ex) { tcs.TrySetException(ex); }
+            return tcs.Task;
+        }
         thread = new Thread(() =>
         {
             try { tcs.TrySetResult(body()); }

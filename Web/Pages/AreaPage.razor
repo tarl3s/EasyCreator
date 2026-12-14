@@ -1,0 +1,32 @@
+@page "/area/{Id}"
+
+@{ var info = Areas.Get(Id); }
+<PageTitle>@L.T(info.Title) · EasyCreator</PageTitle>
+
+<div class="head">
+    <a class="btn" href="./" style="margin-bottom:12px">@L.T("← Voltar")</a>
+    <h1>@($"{info.Icon} {L.T(info.Title)}")</h1>
+    <div class="sub">@L.T(info.Description)</div>
+</div>
+
+<div class="stack">
+    @foreach (var t in ContentStore.InArea(Id))
+    {
+        int done = Progress.Current.DoneCount(t);
+        bool soon = t.Language.Length > 0 && WebBoot.RunnerFor(t.Language) == null;
+        <a class="card link" href="track/@t.Id">
+            <div style="font-size:20px;font-weight:600">@t.Title@if (soon) { <span class="badge">@L.T("executar código: em breve na web")</span> }</div>
+            <div class="dim">@t.Description</div>
+            <div class="bar"><div style="width:@Home.Pct(done, t.Lessons.Count)"></div></div>
+            <div class="small dim">@L.F("{0} de {1} lições", done, t.Lessons.Count)</div>
+        </a>
+    }
+    @if (!ContentStore.InArea(Id).Any())
+    {
+        <p class="dim">@L.T("Nenhuma trilha encontrada.")</p>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+}

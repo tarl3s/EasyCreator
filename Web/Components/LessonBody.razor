@@ -1,0 +1,273 @@
+@* One lesson (or a sandbox): theory on the left; on the right the editor + output + checking (code lessons) or the
+   questions (quiz/lab lessons). Same rules as the desktop LessonView/LabView. *@
+@inject IJSRuntime JS
+
+@* Phones show one column at a time: these tabs switch between the lesson text and the work area. *@
+<div class="tabs">
+    <button class="@(_tab == 0 ? "on" : "")" @onclick="() => _tab = 0">@L.T("📖 Lição")</button>
+    <button class="@(_tab == 1 ? "on" : "")" @onclick="() => _tab = 1">@RightTabName</button>
+</div>
+
+<div class="lesson tab-@_tab">
+    <div class="lesson-left">
+        @if (Sandbox)
+        {
+            <a class="btn" href="sandbox" style="margin-bottom:12px">@L.T("← Voltar")</a>
+            <div class="lesson-title">@_lesson.Title</div>
+            <p class="dim">@L.T("Escreva qualquer programa e rode na hora, sem desafio nem correção.")</p>
+        }
+        else
+        {
+            <a class="btn" href="track/@Track.Id" style="margin-bottom:12px">@L.T("← Trilha")</a>
+            <div class="small dim">@L.F("{0} · Lição {1} de {2}", Track.Title, Index + 1, Track.Lessons.Count)</div>
+            <div class="lesson-title">@_lesson.Title</div>
+            @if (Progress.Current.IsDone(Track, _lesson) && ExerciseRegistry.Has(_lesson))
+            {
+                <a class="btn accent" href="@ExerciseHref">@L.T("💡 Gerar exercício")</a>
+            }
+            <div style="height:12px"></div>
+            @if (_lesson.Safety.Length > 0)
+            {
+                <div class="card warn" style="margin-bottom:12px">
+                    <div class="bad"><strong>@L.T("⚠ Segurança")</strong></div>
+                    <div class="md">@Md.Html(_lesson.Safety)</div>
+                </div>
+            }
+            <div class="md">@Md.Html(_lesson.Theory)</div>
+            @if (_lesson.Task.Length > 0)
+            {
+                <div class="card alt" style="margin:12px 0">
+                    <div style="font-size:16px"><strong>@L.T("🎯 Desafio")</strong></div>
+                    <div class="md">@Md.Html(_lesson.Task)</div>
+                </div>
+            }
+            @if (_lesson.Hints.Count > 0)
+            {
+                <button class="btn" disabled="@(_hints >= _lesson.Hints.Count)" @onclick="() => _hints++">@L.T("💡 Mostrar dica")</button>
+                @for (int i = 0; i < Math.Min(_hints, _lesson.Hints.Count); i++)
+                {
+                    <div class="card alt md" style="margin-top:8px;padding:10px">@Md.Html(_lesson.Hints[i])</div>
+                }
+            }
+            @if (_lesson.Solution.Length > 0)
+            {
+                <div style="margin-top:12px">
+                    @if (_showSolution)
+                    {
+                        <CodeBox Text="@_lesson.Solution" Language="@Track.Language" ReadOnly="true" Short="true" />
+                    }
+                    else
+                    {
+                        <button class="btn" @onclick="ShowSolution">@L.T("👀 Ver solução")</button>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    <div class="lesson-right">
+        @if (WebBoot.IsRobotics(Track))
+        {
+            <div class="notice">
+                <strong>@L.T("🤖 O simulador de Arduino chega em breve na versão web.")</strong><br />
+                @L.T("Por enquanto, leia a teoria aqui ou use o app para Windows para programar o simulador.")
+            </div>
+        }
+        else if (_lesson.Kind is "quiz" or "lab")
+        {
+            @if (_lesson.Kind == "lab")
+            {
+                <div class="notice">@L.T("🔬 O simulador deste experimento chega em breve na versão web. Por enquanto, responda às perguntas para concluir a lição.")</div>
+            }
+            @for (int i = 0; i < _lesson.Questions.Count; i++)
+            {
+                int n = i;
+                var q = _lesson.Questions[n];
+                <div class="card">
+                    <QuestionCard Q="q" Title="@L.F("Pergunta {0}", n + 1)" @bind-Answer="_answers[n]">
+                        <Feedback>
+                            @if (_checked)
+                            {
+                                var given = _answers[n];
+                                bool ok = q.IsCorrect(given);
+                                <div class="@(ok ? "good" : "bad") small" style="margin-top:6px">
+                                    @(given.Length == 0 ? L.T("Responda esta pergunta.") : ok ? L.T("✓ Correto!") + " " + q.Explanation : L.T("✗ Ainda não. Revise a teoria e tente de novo."))
+                                </div>
+                            }
+                        </Feedback>
+                    </QuestionCard>
+                </div>
+            }
+            <div><button class="btn accent" @onclick="VerifyAnswers">@L.T("✔ Verificar")</button></div>
+            @if (_checked)
+            {
+                int right = _lesson.Questions.Select((q, i) => q.IsCorrect(_answers[i]) ? 1 : 0).Sum();
+                bool all = right == _lesson.Questions.Count;
+                <div class="@(all ? "good" : "bad")" style="font-size:16px;font-weight:600">
+                    @(all ? L.T("🎉 Tudo certo!") : L.F("{0} de {1} respostas certas.", right, _lesson.Questions.Count))
+                </div>
+            }
+            @Next
+        }
+        else
+        {
+            <div class="row">
+                <button class="btn" disabled="@(_busy || _runner == null)" @onclick="Run">@L.T("▶ Rodar")</button>
+                @if (!Sandbox)
+                {
+                    <button class="btn accent" disabled="@(_busy || _runner == null)" @onclick="Check">@L.T("✔ Corrigir")</button>
+                }
+                <button class="btn" disabled="@_busy" @onclick="Reset">@L.T("↺ Recomeçar")</button>
+            </div>
+            @if (_runner == null)
+            {
+                <div class="notice">@L.T("Rodar código nesta linguagem chega em breve na versão web. Você já pode ler as lições e escrever o código; para executar, use o app para Windows.")</div>
+            }
+            <CodeBox @ref="_editor" Text="@_code" TextChanged="CodeChanged" Language="@Track.Language" />
+            <div class="panes">
+                <div>
+                    <div class="pane-title">@L.T("Saída")</div>
+                    <pre class="output @(_outputBad ? "bad" : "")">@_output</pre>
+                </div>
+                <div>
+                    <div class="pane-title">@L.T("Entrada (stdin)")</div>
+                    <textarea class="stdin" @bind="_stdin" @bind:event="oninput" spellcheck="false"></textarea>
+                    @if (!Sandbox)
+                    {
+                        <div class="pane-title" style="margin-top:8px">@L.T("Correção")</div>
+                        <div class="results"><TestResults Results="_results" /></div>
+                    }
+                </div>
+            </div>
+            @Next
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Track Track { get; set; } = null!;
+    [Parameter] public int Index { get; set; }
+    [Parameter] public bool Sandbox { get; set; }
+
+    Lesson _lesson = null!;
+    ILanguageRunner? _runner;
+    CodeBox? _editor;
+    string _code = "", _stdin = "", _output = "";
+    bool _outputBad, _busy, _checked, _showSolution, _finished;
+    int _hints, _tab;
+
+    string RightTabName => WebBoot.IsRobotics(Track) ? L.T("🤖 Simulador")
+        : _lesson.Kind is "quiz" or "lab" ? L.T("❓ Perguntas") : L.T("💻 Código");
+    List<TestResult>? _results;
+    string[] _answers = Array.Empty<string>();
+
+    string Key => Progress.Key(Track, _lesson);
+    string ExerciseHref => $"exercise/{Track.Id}/{_lesson.Id}";
+
+    protected override void OnInitialized()
+    {
+        _lesson = Track.Lessons[Index];
+        _runner = WebBoot.RunnerFor(Track.Language);
+        _code = Progress.Current.Code.TryGetValue(Key, out var saved) ? saved : _lesson.Starter;
+        // ▶ Run reads this box: start it with the first visible test's input so a lesson that reads input runs as is.
+        if (!Sandbox) _stdin = _lesson.Tests.FirstOrDefault(t => !t.Hidden)?.Input ?? "";
+        if (Sandbox) _tab = 1;
+        _answers = new string[_lesson.Questions.Count];
+        Array.Fill(_answers, "");
+    }
+
+    void CodeChanged(string text)
+    {
+        _code = text;
+        Progress.Current.Code[Key] = text;
+        Progress.Current.Save();
+    }
+
+    async Task<string> CurrentCode() => _editor == null ? _code : await _editor.Current();
+
+    /// <summary>Lets the browser paint "Rodando…" before the interpreter takes the (only) thread.</summary>
+    async Task Busy(string message)
+    {
+        _busy = true;
+        _output = message;
+        _outputBad = false;
+        StateHasChanged();
+        await Task.Delay(30);
+    }
+
+    async Task Run()
+    {
+        if (_runner == null) return;
+        var code = await CurrentCode();
+        await Busy(L.T("Rodando…"));
+        try
+        {
+            var r = await _runner.RunAsync(code, _stdin, TimeSpan.FromSeconds(5));
+            _outputBad = !r.Ok;
+            if (!r.Ok && _stdin.Trim().Length == 0)
+                r = r with { Error = r.Error + "\n" + L.T("A caixa \"Entrada (stdin)\" está vazia: escreva nela os dados que o programa lê, um por linha.") };
+            _output = r.Stdout + (r.Error.Length > 0 ? (r.Stdout.Length > 0 ? "\n" : "") + r.Error : "")
+                      + "\n\n" + L.F("— terminou em {0:0} ms", r.Elapsed.TotalMilliseconds);
+        }
+        finally { _busy = false; }
+    }
+
+    async Task Check()
+    {
+        if (_runner == null) return;
+        var code = await CurrentCode();
+        _results = null;
+        await Busy(L.T("Corrigindo…"));
+        try
+        {
+            _results = await Grader.GradeAsync(_runner, _lesson, code, CancellationToken.None);
+            _output = "";
+            if (Grader.AllPassed(_results)) Finish();
+        }
+        finally { _busy = false; }
+    }
+
+    async Task Reset()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", L.T("Voltar ao código inicial da lição? O que você escreveu será perdido."))) return;
+        CodeChanged(_lesson.Starter);
+    }
+
+    async Task ShowSolution()
+    {
+        if (await JS.InvokeAsync<bool>("confirm", L.T("Tentar mais um pouco ensina mais. Quer mesmo ver a solução?"))) _showSolution = true;
+    }
+
+    void VerifyAnswers()
+    {
+        _checked = true;
+        if (_lesson.Questions.Select((q, i) => q.IsCorrect(_answers[i])).All(ok => ok)) Finish();
+    }
+
+    void Finish()
+    {
+        if (Sandbox) return;
+        _finished = true;
+        Progress.Current.Done.Add(Key);
+        Progress.Current.Save();
+    }
+
+    RenderFragment Next => __builder =>
+    {
+        if (!_finished) return;
+        <div class="row" style="margin-top:6px">
+            @if (Index + 1 < Track.Lessons.Count)
+            {
+                <a class="btn accent" href="lesson/@Track.Id/@(Index + 1)">@L.T("Próxima lição →")</a>
+            }
+            else
+            {
+                <span class="good"><strong>@L.T("🏆 Você terminou a trilha!")</strong></span>
+            }
+            @if (ExerciseRegistry.Has(_lesson))
+            {
+                <a class="btn accent" href="@ExerciseHref">@L.T("💡 Gerar exercício")</a>
+            }
+        </div>
+    };
+}

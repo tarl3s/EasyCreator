@@ -1,0 +1,52 @@
+@page "/sandbox"
+@page "/sandbox/{Lang}"
+
+@if (Lang == null)
+{
+    <PageTitle>Sandbox · EasyCreator</PageTitle>
+    <div class="head">
+        <a class="btn" href="./" style="margin-bottom:12px">@L.T("← Voltar")</a>
+        <h1>🧪 Sandbox</h1>
+        <div class="sub">@L.T("Teste o que quiser, do seu jeito.")</div>
+    </div>
+    <h3>@L.T("Programação livre")</h3>
+    <p class="dim">@L.T("Escreva qualquer programa e rode na hora, sem desafio nem correção.")</p>
+    <div class="row" style="margin-bottom:24px">
+        @foreach (var (id, title, _) in Languages)
+        {
+            <a class="btn" href="sandbox/@id">💻 @title@if (WebBoot.RunnerFor(id) == null) { <span class="badge">@L.T("em breve na web")</span> }</a>
+        }
+    </div>
+    <h3>@L.T("Bancada de robótica")</h3>
+    <p class="dim">@L.T("Escolha as peças, ligue nos pinos que quiser e programe o Arduino no simulador.")</p>
+    <span class="badge" style="margin:0">@L.T("em breve na web")</span>
+}
+else if (_track != null)
+{
+    <PageTitle>@_track.Title · EasyCreator</PageTitle>
+    <LessonBody @key="Lang" Track="_track" Index="0" Sandbox="true" />
+}
+
+@code {
+    [Parameter] public string? Lang { get; set; }
+    Track? _track;
+
+    // Same starters as the desktop sandbox (UI/Sandbox.cs).
+    static readonly (string Id, string Title, string Starter)[] Languages =
+    {
+        ("python", "Python", "nome = input(\"Seu nome: \")\nprint(\"Olá,\", nome)\n"),
+        ("javascript", "JavaScript", "const nome = prompt(\"Seu nome: \");\nconsole.log(\"Olá, \" + nome);\n"),
+        ("c", "C", "#include <stdio.h>\n\nint main(void) {\n    printf(\"Olá!\\n\");\n    return 0;\n}\n"),
+        ("csharp", "C#", "Console.WriteLine(\"Olá!\");\n"),
+    };
+
+    protected override void OnParametersSet()
+    {
+        _track = null;
+        if (Lang == null) return;
+        var match = Languages.FirstOrDefault(l => l.Id == Lang);
+        if (match.Id == null) return;
+        _track = new Track { Id = "sandbox-" + match.Id, Title = "Sandbox · " + match.Title, Area = "programming", Language = match.Id };
+        _track.Lessons.Add(new Lesson { Id = "sandbox", Title = L.F("{0} livre", match.Title), Starter = L.T(match.Starter) });
+    }
+}

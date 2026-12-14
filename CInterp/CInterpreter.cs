@@ -199,6 +199,7 @@ public sealed class CInterpreter
     /// <summary>Runs <paramref name="work"/> on a fresh thread with a big stack (deep recursion safe).</summary>
     public static T RunOnBigStack<T>(Func<T> work, int stackMb = 256)
     {
+        if (OperatingSystem.IsBrowser()) return work(); // one thread in WebAssembly
         T result = default!;
         Exception? error = null;
         var th = new Thread(() =>

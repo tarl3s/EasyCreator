@@ -1,0 +1,154 @@
+@page "/exercise/{TrackId}/{LessonId}"
+@inject IJSRuntime JS
+
+@if (_track == null || _lesson == null)
+{
+    <p class="bad">@L.T("Lição não encontrada.")</p>
+    return;
+}
+<PageTitle>@L.F("💡 Exercício · {0}", _lesson.Title)</PageTitle>
+
+<div style="max-width:1000px">
+    <a class="btn" href="lesson/@_track.Id/@_track.Lessons.IndexOf(_lesson)">@L.T("← Lição")</a>
+    <h2 style="color:var(--accent);margin:12px 0 0">@L.F("💡 Exercício · {0}", _lesson.Title)</h2>
+    <div class="row levels" style="margin-top:12px">
+        @foreach (var (d, pt) in Levels)
+        {
+            <button class="btn @(d == _difficulty ? "on" : "")" @onclick="() => { _difficulty = d; Generate(); }">@L.T(pt)</button>
+        }
+        <button class="btn" style="margin-left:8px" @onclick="Generate">@L.T("🔄 Outro exercício")</button>
+    </div>
+
+    @if (_error.Length > 0)
+    {
+        <p class="bad">@_error</p>
+    }
+    else if (_ex != null)
+    {
+        <div class="card" style="margin-top:14px" @key="_ex">
+            <div class="md">@Md.Html(_ex.Prompt)</div>
+            @if (_ex.Code.Length > 0)
+            {
+                <div style="margin:6px 0"><CodeBox Text="@_ex.Code" Language="@_track.Language" ReadOnly="true" Short="true" /></div>
+            }
+        </div>
+
+        <div style="margin-top:12px" @key="_ex.Key">
+            @if (_ex.IsCode)
+            {
+                @if (_runner == null)
+                {
+                    <div class="notice">@L.T("Rodar código nesta linguagem chega em breve na versão web. Você já pode ler as lições e escrever o código; para executar, use o app para Windows.")</div>
+                }
+                <CodeBox @ref="_editor" @bind-Text="_code" Language="@_track.Language" />
+                <div class="row" style="margin-top:10px">
+                    <button class="btn accent" disabled="@(_busy || _runner == null)" @onclick="CheckCode">@L.T("✔ Corrigir")</button>
+                    <button class="btn" @onclick="ShowCodeSolution">@L.T("👀 Ver solução")</button>
+                </div>
+                <div style="margin-top:8px">
+                    @if (_busy) { <span class="dim small">@L.T("Corrigindo…")</span> }
+                    <TestResults Results="_results" ShowAll="false" />
+                    @if (_results != null && Grader.AllPassed(_results)) { <div class="md">@Md.Html(_ex.Explanation)</div> }
+                    @if (_showSolution)
+                    {
+                        <CodeBox Text="@_ex.Solution" Language="@_track.Language" ReadOnly="true" Short="true" />
+                        <div class="md">@Md.Html(_ex.Explanation)</div>
+                    }
+                </div>
+            }
+            else if (_ex.Question is { } q)
+            {
+                <QuestionCard Q="q" ShowPrompt="false" @bind-Answer="_answer" />
+                <div class="row" style="margin-top:10px">
+                    <button class="btn accent" @onclick="CheckAnswer">@L.T("✔ Verificar")</button>
+                    <button class="btn" @onclick="() => { _feedback = Feedback.Solution; }">@L.T("👀 Ver solução")</button>
+                </div>
+                <div style="margin-top:8px">
+                    @switch (_feedback)
+                    {
+                        case Feedback.Empty:
+                            <div class="bad">@L.T("Responda primeiro.")</div>
+                            break;
+                        case Feedback.Right:
+                            <div class="good" style="font-size:15px;font-weight:600">@L.T("✓ Correto!")</div>
+                            <div class="md">@Md.Html(_ex.Explanation)</div>
+                            break;
+                        case Feedback.Wrong:
+                            <div class="bad" style="font-size:15px;font-weight:600">@L.T("✗ Ainda não. Tente de novo ou veja a solução.")</div>
+                            break;
+                        case Feedback.Solution:
+                            <div class="dim"><strong>@L.T("Resposta:")</strong></div>
+                            @if (q.Kind == "text") { <pre class="md-code">@RightAnswer(q)</pre> }
+                            else { <div class="good" style="font-size:15px;font-weight:600">@RightAnswer(q)</div> }
+                            <div class="md">@Md.Html(_ex.Explanation)</div>
+                            break;
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string TrackId { get; set; } = "";
+    [Parameter] public string LessonId { get; set; } = "";
+
+    enum Feedback { None, Empty, Right, Wrong, Solution }
+    static Difficulty _difficulty = Difficulty.Medium;
+    static readonly (Difficulty d, string pt)[] Levels =
+        { (Difficulty.Easy, "Fácil"), (Difficulty.Medium, "Médio"), (Difficulty.Hard, "Difícil"), (Difficulty.Genius, "Extremo / Genial") };
+
+    Track? _track;
+    Lesson? _lesson;
+    ILanguageRunner? _runner;
+    Exercise? _ex;
+    CodeBox? _editor;
+    string _error = "", _answer = "", _code = "";
+    Feedback _feedback;
+    bool _busy, _showSolution;
+    List<TestResult>? _results;
+
+    protected override void OnParametersSet()
+    {
+        _track = ContentStore.Find(TrackId);
+        _lesson = _track?.Lessons.FirstOrDefault(l => l.Id == LessonId);
+        if (_track == null || _lesson == null) return;
+        _runner = WebBoot.RunnerFor(_track.Language);
+        Generate();
+    }
+
+    void Generate()
+    {
+        _error = ""; _answer = ""; _feedback = Feedback.None; _results = null; _showSolution = false;
+        try { _ex = ExerciseRegistry.Next(_lesson!, _difficulty); }
+        catch (Exception e) { _ex = null; _error = L.F("Erro ao gerar o exercício: {0}", e.Message); }
+        _code = _ex?.Starter ?? "";
+    }
+
+    void CheckAnswer()
+    {
+        if (_ex?.Question is not { } q) return;
+        _feedback = _answer.Trim().Length == 0 ? Feedback.Empty : q.IsCorrect(_answer) ? Feedback.Right : Feedback.Wrong;
+    }
+
+    static string RightAnswer(Question q) =>
+        q.Kind == "choice" && int.TryParse(q.Answer, out var i) && i < q.Options.Count ? q.Options[i]
+        : q.Kind == "number" && Question.TryNum(q.Answer, out var v) ? Ex.N(v, 4) + (q.Unit.Length > 0 ? " " + q.Unit : "")
+        : q.Answer;
+
+    async Task CheckCode()
+    {
+        if (_runner == null || _ex == null) return;
+        var code = _editor == null ? _code : await _editor.Current();
+        _busy = true; _results = null;
+        StateHasChanged();
+        await Task.Delay(30);
+        try { _results = await Grader.GradeAsync(_runner, new Lesson { Tests = _ex.Tests }, code, CancellationToken.None); }
+        finally { _busy = false; }
+    }
+
+    async Task ShowCodeSolution()
+    {
+        if (await JS.InvokeAsync<bool>("confirm", L.T("Tentar mais um pouco ensina mais. Quer mesmo ver a solução?"))) _showSolution = true;
+    }
+}

@@ -1,0 +1,51 @@
+@* CodeMirror editor (wwwroot/js/editor.js). Text flows in through Text and out through TextChanged. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="editor @(Short ? "short" : "")" @ref="_el"></div>
+
+@code {
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public EventCallback<string> TextChanged { get; set; }
+    [Parameter] public string Language { get; set; } = "";
+    [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>Grows with the text instead of filling a fixed height (read-only snippets).</summary>
+    [Parameter] public bool Short { get; set; }
+
+    ElementReference _el;
+    int _id;
+    string _shown = "";
+    DotNetObjectReference<CodeBox>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _shown = Text;
+            _id = await JS.InvokeAsync<int>("ecEditor.create", _el, Text, Language, ReadOnly, ReadOnly ? null : _self);
+        }
+        else if (_id != 0 && Text != _shown)
+        {
+            _shown = Text;
+            await JS.InvokeVoidAsync("ecEditor.set", _id, Text);
+        }
+    }
+
+    [JSInvokable]
+    public async Task Changed(string text)
+    {
+        _shown = text;
+        Text = text;
+        await TextChanged.InvokeAsync(text);
+    }
+
+    /// <summary>The editor's text right now (edits reach TextChanged a moment later).</summary>
+    public async Task<string> Current() => _id == 0 ? Text : await JS.InvokeAsync<string>("ecEditor.get", _id);
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_id != 0) await JS.InvokeVoidAsync("ecEditor.destroy", _id); } catch (JSDisconnectedException) { }
+        _self?.Dispose();
+    }
+}

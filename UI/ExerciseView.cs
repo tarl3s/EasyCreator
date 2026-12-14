@@ -75,7 +75,7 @@ public sealed class ExerciseView : Grid
         card.Children.Add(Markdown.Render(ex.Prompt));
         if (ex.Code.Length > 0)
         {
-            var code = Ui.CodeBox(readOnly: true);
+            var code = new CodeEditor(_track.Language, readOnly: true);
             code.Text = ex.Code;
             code.Margin = new Thickness(0, 6, 0, 6);
             card.Children.Add(code);
@@ -161,7 +161,7 @@ public sealed class ExerciseView : Grid
     {
         var runner = RunnerRegistry.Default(_track.Language);
         var p = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var code = Ui.CodeBox();
+        var code = new CodeEditor(_track.Language);
         code.MinHeight = 220;
         code.Text = ex.Starter;
         p.Children.Add(code);
@@ -202,7 +202,7 @@ public sealed class ExerciseView : Grid
             if (MessageBox.Show(L.T("Tentar mais um pouco ensina mais. Quer mesmo ver a solução?"), L.T("Solução"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             results.Children.Clear();
-            var b = Ui.CodeBox(readOnly: true);
+            var b = new CodeEditor(_track.Language, readOnly: true);
             b.Text = ex.Solution;
             results.Children.Add(b);
             results.Children.Add(Markdown.Render(ex.Explanation));

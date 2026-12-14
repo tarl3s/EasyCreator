@@ -1,0 +1,61 @@
+@page "/selftest"
+@* Checks the web build end to end, in the browser: every lesson solution and every generated code exercise in the
+   languages the web runs, and one draw of every exercise generator. Used by the maintainers; not linked anywhere. *@
+
+<h1>Self-test</h1>
+<pre id="out">@_log</pre>
+
+@code {
+    string _log = "";
+    /// <summary>?quick: only the startup facts (language files, dictionary), not the full grading run.</summary>
+    [SupplyParameterFromQuery(Name = "quick")] public bool Quick { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first) return;
+        await Task.Delay(50);
+        var langDir = System.IO.Path.Combine(AppContext.BaseDirectory, "Lang");
+        Log($"lang={L.Lang} base={AppContext.BaseDirectory} langFiles={(System.IO.Directory.Exists(langDir) ? System.IO.Directory.GetFiles(langDir).Length : -1)} " +
+            $"enFiles={(System.IO.Directory.Exists(langDir) ? System.IO.Directory.GetFiles(langDir, "*.en.json").Length : -1)} dict={L.Dictionary("en").Count} sample={L.T("← Voltar")}");
+        if (Quick) { Log("DONE"); return; }
+        var total = System.Diagnostics.Stopwatch.StartNew();
+        int lessonsOk = 0, lessonsBad = 0, exOk = 0, exBad = 0, drawn = 0, drawBad = 0;
+        foreach (var t in ContentStore.Tracks)
+        {
+            var runner = WebBoot.RunnerFor(t.Language);
+            foreach (var l in t.Lessons)
+            {
+                if (runner != null && !WebBoot.IsRobotics(t) && l.Kind == "code" && l.Tests.Count > 0)
+                {
+                    var r = await Grader.GradeAsync(runner, l, l.Solution, CancellationToken.None);
+                    if (Grader.AllPassed(r)) lessonsOk++;
+                    else { lessonsBad++; Log($"LESSON FAIL {t.Id}/{l.Id}: {First(r)}"); }
+                }
+                if (!ExerciseRegistry.Has(l)) continue;
+                foreach (var d in Enum.GetValues<Difficulty>())
+                {
+                    Exercise ex;
+                    try { ex = ExerciseRegistry.ByLesson[l.Id].Make(l, d, new Random(7)); drawn++; }
+                    catch (Exception e) { drawBad++; Log($"DRAW FAIL {t.Id}/{l.Id}/{d}: {e.Message}"); continue; }
+                    if (!ex.IsCode || runner == null || WebBoot.IsRobotics(t)) continue;
+                    var r = await Grader.GradeAsync(runner, new Lesson { Tests = ex.Tests }, ex.Solution, CancellationToken.None);
+                    if (Grader.AllPassed(r)) exOk++;
+                    else { exBad++; Log($"EXERCISE FAIL {t.Id}/{l.Id}/{d}: {First(r)}"); }
+                }
+            }
+            Log($"track {t.Id} done ({total.Elapsed.TotalSeconds:0}s)");
+            await Task.Delay(1);
+        }
+        Log($"lessons ok={lessonsOk} fail={lessonsBad}; code exercises ok={exOk} fail={exBad}; draws={drawn} fail={drawBad}; tracks={ContentStore.Tracks.Count}; content errors={ContentStore.Errors.Count}");
+        Log("DONE");
+    }
+
+    static string First(List<TestResult> r)
+    {
+        var f = r.First(x => !x.Passed);
+        var s = f.Error.Length > 0 ? f.Error : $"expected [{f.Expected}] got [{f.Actual}]";
+        return s.Length > 200 ? s[..200] : s;
+    }
+
+    void Log(string s) { _log += s + "\n"; StateHasChanged(); }
+}

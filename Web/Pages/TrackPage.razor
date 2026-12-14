@@ -1,0 +1,39 @@
+@page "/track/{Id}"
+
+@if (_track == null)
+{
+    <p class="bad">@L.T("Nenhuma trilha encontrada.")</p>
+    return;
+}
+<PageTitle>@_track.Title · EasyCreator</PageTitle>
+
+<div class="head">
+    <a class="btn" href="area/@_track.Area" style="margin-bottom:12px">@L.T("← Voltar")</a>
+    <h1>@_track.Title</h1>
+    <div class="sub">@_track.Description</div>
+</div>
+
+<div class="stack">
+    @for (int i = 0; i < _track.Lessons.Count; i++)
+    {
+        var l = _track.Lessons[i];
+        bool done = Progress.Current.IsDone(_track, l), open = Progress.Current.IsUnlocked(_track, i);
+        <a class="card @(open ? "link" : "locked")" href="@(open ? $"lesson/{_track.Id}/{i}" : null)">
+            <div class="lesson-row">
+                <div class="num @(done ? "done" : "")">@(done ? "✓" : open ? (i + 1).ToString() : "🔒")</div>
+                <div>
+                    <div class="t @(open ? "" : "dim")">@l.Title</div>
+                    <div class="small dim">@L.F("Nível {0} · {1}", l.Level, L.T(LevelNames[Math.Clamp(l.Level, 1, 5)]))</div>
+                </div>
+            </div>
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    Track? _track;
+    static readonly string[] LevelNames = { "", "Iniciante", "Básico", "Intermediário", "Avançado", "Faculdade" };
+
+    protected override void OnParametersSet() => _track = ContentStore.Find(Id);
+}

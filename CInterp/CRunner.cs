@@ -12,6 +12,7 @@ public sealed class CRunner : ILanguageRunner
 
     public Task<RunResult> RunAsync(string code, string stdin, TimeSpan timeout, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsBrowser()) return Task.FromResult(Run(code, stdin, timeout, ct)); // one thread in WebAssembly
         var tcs = new TaskCompletionSource<RunResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var th = new Thread(() => tcs.TrySetResult(Run(code, stdin, timeout, ct)), 256 * 1024 * 1024)
         {

@@ -78,7 +78,7 @@ public static class LessonText
             {
                 if (MessageBox.Show(L.T("Tentar mais um pouco ensina mais. Quer mesmo ver a solução?"), L.T("Solução"),
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-                var box = Ui.CodeBox(readOnly: true);
+                var box = new CodeEditor(track.Language, readOnly: true);
                 box.Text = lesson.Solution;
                 box.Margin = new Thickness(0, 8, 0, 0);
                 p.Children.Add(box);
