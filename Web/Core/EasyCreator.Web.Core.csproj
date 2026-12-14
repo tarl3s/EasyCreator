@@ -14,6 +14,9 @@
   <ItemGroup>
     <Compile Include="..\..\Core\**\*.cs" LinkBase="Shared\Core" />
     <Compile Include="..\..\CInterp\**\*.cs" LinkBase="Shared\CInterp" />
+    <Compile Include="..\..\Labs\**\*.cs" LinkBase="Shared\Labs" />
+    <Compile Include="..\..\Tests\LabTests.cs" LinkBase="Shared\Tests" />
+    <Compile Include="..\..\Arduino\**\*.cs" LinkBase="Shared\Arduino" />
     <Compile Include="..\..\Exercises\**\*.cs" LinkBase="Shared\Exercises" />
     <Compile Include="..\..\Runners\RunnerUtil.cs;..\..\Runners\JsRunner.cs;..\..\Runners\PythonErrors.cs" LinkBase="Shared\Runners" />
     <InternalsVisibleTo Include="EasyCreator.Web" />
@@ -21,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Clipper2" Version="2.0.0" />
     <PackageReference Include="Jint" Version="4.17.0" />
   </ItemGroup>
 

@@ -1,0 +1,128 @@
+@* The free Arduino bench's parts editor (left column of the robotics sandbox). Same parts, pins and defaults as the
+   desktop UI/Sandbox.cs; "Apply" saves the circuit in Progress and restarts the bench with it. *@
+@using System.Text.Json
+@inject IJSRuntime JS
+
+<div class="md">@Md.Html(L.T("Monte o circuito aqui, depois programe e clique em **▶ Simular**. Os pinos 14 a 19 são as entradas analógicas **A0 a A5**."))</div>
+
+@foreach (var part in _parts)
+{
+    var info = PartTypes.FirstOrDefault(t => t.Type == part.Type);
+    <div class="card" style="padding:10px;margin-bottom:8px">
+        <div class="row" style="justify-content:space-between;margin:0">
+            <strong>@(info.Name != null ? L.T(info.Name) : part.Type) · @part.Id</strong>
+            <button class="btn" style="padding:2px 8px" @onclick="() => _parts.Remove(part)">✕</button>
+        </div>
+        <div class="row" style="margin:6px 0 0">
+            @foreach (var pinName in info.Pins ?? part.Pins.Keys.ToArray())
+            {
+                string key = pinName;
+                int value = part.Pins.TryGetValue(key, out var v) ? Math.Clamp(v, 0, 19) : 0;
+                <label class="small dim" style="display:flex;flex-direction:column">
+                    @key
+                    <select class="btn" @onchange="e => part.Pins[key] = int.Parse(e.Value!.ToString()!)">
+                        @for (int n = 0; n <= 19; n++)
+                        {
+                            <option value="@n" selected="@(n == value)">@(n < 14 ? $"D{n}" : $"A{n - 14}")</option>
+                        }
+                    </select>
+                </label>
+            }
+        </div>
+        @if (Choices(part.Type) is { } choices)
+        {
+            <label class="small dim" style="display:flex;flex-direction:column;margin-top:6px">
+                @(part.Type == "led" ? L.T("cor") : L.T("arena"))
+                <select class="btn" @onchange="e => part.Color = e.Value!.ToString()!">
+                    @foreach (var (id, name) in choices)
+                    {
+                        <option value="@id" selected="@(id == part.Color)">@L.T(name)</option>
+                    }
+                </select>
+            </label>
+        }
+    </div>
+}
+
+<div class="row">
+    <select class="btn" @bind="_pick">
+        @foreach (var t in PartTypes)
+        {
+            <option value="@t.Type">@L.T(t.Name)</option>
+        }
+    </select>
+    <button class="btn" @onclick="Add">@L.T("＋ Adicionar peça")</button>
+</div>
+<button class="btn accent" style="margin-top:6px" @onclick="Apply">@L.T("✔ Aplicar circuito")</button>
+<p class="small dim">@L.T("Funções: pinMode, digitalWrite, digitalRead, analogRead, analogWrite, delay, millis, Serial, Servo, tone/noTone, pulseIn, LiquidCrystal, map, constrain.")</p>
+
+@code {
+    [Parameter, EditorRequired] public List<ComponentSpec> Parts { get; set; } = null!;
+    [Parameter] public EventCallback OnApplied { get; set; }
+
+    public const string PartsKey = "sandbox-robotics/components";
+    List<ComponentSpec> _parts = new();
+    string _pick = "led";
+
+    static readonly (string Type, string Name, string[] Pins)[] PartTypes =
+    {
+        ("led", "LED", new[] { "pin" }),
+        ("rgbled", "LED RGB", new[] { "r", "g", "b" }),
+        ("button", "Botão", new[] { "pin" }),
+        ("pot", "Potenciômetro", new[] { "pin" }),
+        ("ldr", "LDR (sensor de luz)", new[] { "pin" }),
+        ("servo", "Servo motor", new[] { "pin" }),
+        ("buzzer", "Buzzer", new[] { "pin" }),
+        ("ultrasonic", "Sensor ultrassônico", new[] { "trig", "echo" }),
+        ("motor", "Motor DC (ponte H)", new[] { "in1", "in2", "en" }),
+        ("lcd", "LCD 16x2", new[] { "rs", "en", "d4", "d5", "d6", "d7" }),
+        ("robot", "Robô com rodas", new[] { "in1", "in2", "ena", "in3", "in4", "enb", "trig", "echo", "lineL", "lineR" }),
+    };
+
+    static readonly Dictionary<string, int[]> DefaultPins = new()
+    {
+        ["led"] = new[] { 13 }, ["rgbled"] = new[] { 9, 10, 11 }, ["button"] = new[] { 2 }, ["pot"] = new[] { 14 },
+        ["ldr"] = new[] { 15 }, ["servo"] = new[] { 9 }, ["buzzer"] = new[] { 8 }, ["ultrasonic"] = new[] { 10, 11 },
+        ["motor"] = new[] { 8, 7, 5 }, ["lcd"] = new[] { 12, 11, 10, 9, 4, 3 },
+        ["robot"] = new[] { 8, 7, 5, 4, 2, 6, 10, 11, 14, 15 },
+    };
+
+    static (string Id, string Name)[]? Choices(string type) => type switch
+    {
+        "led" => new[] { ("red", "vermelho"), ("green", "verde"), ("yellow", "amarelo"), ("blue", "azul"), ("white", "branco") },
+        "robot" => new[] { ("line", "pista com linha"), ("loop", "linha em circuito"), ("open", "sala vazia"), ("obstacles", "sala com obstáculos") },
+        _ => null,
+    };
+
+    public static List<ComponentSpec> Load()
+    {
+        try
+        {
+            if (Progress.Current.Code.TryGetValue(PartsKey, out var json))
+                return JsonSerializer.Deserialize<List<ComponentSpec>>(json) ?? new();
+        }
+        catch { }
+        return new() { new ComponentSpec { Id = "led1", Type = "led", Color = "red", Pins = new() { ["pin"] = 13 } } };
+    }
+
+    protected override void OnParametersSet() =>
+        _parts = Parts.Select(c => new ComponentSpec { Id = c.Id, Type = c.Type, Color = c.Color, Pins = new(c.Pins) }).ToList();
+
+    async Task Add()
+    {
+        if (_pick == "robot" && _parts.Any(x => x.Type == "robot")) { await JS.InvokeVoidAsync("alert", L.T("A bancada aceita um robô só.")); return; }
+        int n = 1;
+        while (_parts.Any(x => x.Id == _pick + n)) n++;
+        var info = PartTypes.First(t => t.Type == _pick);
+        var spec = new ComponentSpec { Id = _pick + n, Type = _pick, Color = _pick == "led" ? "red" : _pick == "robot" ? "line" : "" };
+        for (int i = 0; i < info.Pins.Length; i++) spec.Pins[info.Pins[i]] = DefaultPins[_pick][i];
+        _parts.Add(spec);
+    }
+
+    async Task Apply()
+    {
+        Progress.Current.Code[PartsKey] = JsonSerializer.Serialize(_parts);
+        Progress.Current.Save();
+        await OnApplied.InvokeAsync();
+    }
+}

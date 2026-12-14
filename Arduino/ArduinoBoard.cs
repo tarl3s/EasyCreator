@@ -905,7 +905,10 @@ public sealed class ArduinoBoard
         return s;
     }
 
-    public RobotSnapshot? GetRobot()
+    public RobotSnapshot? GetRobot() => GetRobot(true);
+
+    /// <summary><paramref name="withTrail"/> false leaves <see cref="RobotSnapshot.Trail"/> empty (cheap snapshots).</summary>
+    public RobotSnapshot? GetRobot(bool withTrail)
     {
         if (Robot == null) return null;
         var r = Robot;
@@ -916,7 +919,7 @@ public sealed class ArduinoBoard
             Collisions = r.Collisions, ReachedGoal = r.ReachedGoal, GoalTimeMs = r.GoalTimeMs,
             SonarCm = r.Sonar(), LineLeft = r.LineSensor(true), LineRight = r.LineSensor(false),
             LineLeftPos = r.LineSensorPos(true), LineRightPos = r.LineSensorPos(false),
-            Travelled = r.Travelled, LineRatio = r.LineRatio, Trail = r.Trail.ToList()
+            Travelled = r.Travelled, LineRatio = r.LineRatio, Trail = withTrail ? r.Trail.ToList() : new List<Vec2>()
         };
     }
 }

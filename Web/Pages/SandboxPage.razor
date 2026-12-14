@@ -19,17 +19,37 @@
     </div>
     <h3>@L.T("Bancada de robótica")</h3>
     <p class="dim">@L.T("Escolha as peças, ligue nos pinos que quiser e programe o Arduino no simulador.")</p>
-    <span class="badge" style="margin:0">@L.T("em breve na web")</span>
+    <a class="btn accent" href="sandbox/robotics">🤖 @L.T("Abrir bancada")</a>
 }
 else if (_track != null)
 {
     <PageTitle>@_track.Title · EasyCreator</PageTitle>
-    <LessonBody @key="Lang" Track="_track" Index="0" Sandbox="true" />
+    @if (Lang == "robotics")
+    {
+        <LessonBody @key="_bench" Track="_track" Index="0" Sandbox="true">
+            <SandboxLeft><BenchEditor Parts="_track.Lessons[0].Components" OnApplied="BenchApplied" /></SandboxLeft>
+        </LessonBody>
+    }
+    else
+    {
+        <LessonBody @key="Lang" Track="_track" Index="0" Sandbox="true" />
+    }
 }
 
 @code {
     [Parameter] public string? Lang { get; set; }
     Track? _track;
+    int _bench;
+
+    const string ArduinoStarter =
+        "void setup() {\n  pinMode(13, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  digitalWrite(13, HIGH);\n  delay(500);\n" +
+        "  digitalWrite(13, LOW);\n  delay(500);\n  Serial.println(millis());\n}\n";
+
+    void BenchApplied()
+    {
+        _bench++;
+        OnParametersSet();
+    }
 
     // Same starters as the desktop sandbox (UI/Sandbox.cs).
     static readonly (string Id, string Title, string Starter)[] Languages =
@@ -44,6 +64,12 @@ else if (_track != null)
     {
         _track = null;
         if (Lang == null) return;
+        if (Lang == "robotics")
+        {
+            _track = new Track { Id = "sandbox-robotics", Title = L.T("Sandbox · Robótica"), Area = "robotics", Language = "c" };
+            _track.Lessons.Add(new Lesson { Id = "sandbox", Title = L.T("Bancada livre"), Starter = ArduinoStarter, Components = BenchEditor.Load() });
+            return;
+        }
         var match = Languages.FirstOrDefault(l => l.Id == Lang);
         if (match.Id == null) return;
         _track = new Track { Id = "sandbox-" + match.Id, Title = "Sandbox · " + match.Title, Area = "programming", Language = match.Id };

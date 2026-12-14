@@ -16,5 +16,9 @@
   "Não foi possível baixar o Python: {0}. Confira a internet e tente de novo.": "Could not download Python: {0}. Check your internet connection and try again.",
   "Baixando o Python (só na primeira vez, uns 10 MB)…": "Downloading Python (first time only, about 10 MB)…",
   "Baixando o compilador C# (só na primeira vez, uns 5 MB)…": "Downloading the C# compiler (first time only, about 5 MB)…",
-  "Não foi possível baixar o compilador C#: {0}. Confira a internet e tente de novo.": "Could not download the C# compiler: {0}. Check your internet connection and try again."
+  "Não foi possível baixar o compilador C#: {0}. Confira a internet e tente de novo.": "Could not download the C# compiler: {0}. Check your internet connection and try again.",
+  "Monitor serial": "Serial Monitor",
+  "Abrir bancada": "Open the bench",
+  "Na versão web, o simulador ao vivo precisa que setup() e loop() terminem de vez em quando. O programa ficou preso perto da linha {0} (um while sem fim?). Deixe o loop() repetir sozinho.": "In the web version, the live simulator needs setup() and loop() to finish now and then. The program got stuck near line {0} (an endless while?). Let loop() do the repeating.",
+  "Na versão web, o simulador ao vivo precisa que setup() e loop() terminem de vez em quando (um while sem fim?). Deixe o loop() repetir sozinho.": "In the web version, the live simulator needs setup() and loop() to finish now and then (an endless while?). Let loop() do the repeating."
 }

@@ -16,6 +16,11 @@ namespace EasyCreator.Arduino;
 /// </code>
 /// The sketch runs on its own big-stack thread but only while <see cref="Tick"/> is executing, so every getter and
 /// input method is safe to call from the UI thread between ticks.
+/// <para>Stepped mode (the browser, which has one thread and cannot pause a running call): each tick runs whole
+/// setup()/loop() calls on the caller's thread, so the sketch runs ahead of the clock; the board state is recorded
+/// every <see cref="SnapEveryUs"/> of virtual time and the getters replay those frames at real speed. Live inputs
+/// reach the sketch at its own (later) time: at most one loop() late. A single call that never returns (while (1)
+/// in setup or loop) is stopped after <see cref="MaxCallMs"/> with a message.</para>
 /// </summary>
 public sealed class ArduinoSession : IDisposable
 {
@@ -35,12 +40,14 @@ public sealed class ArduinoSession : IDisposable
     public string? Error { get; private set; }
     /// <summary>True when the program stopped (error, exit() or Stop()).</summary>
     public bool HasFinished { get; private set; }
-    public double TimeMs => _board?.TimeMs ?? 0;
-    public string SerialText => _board?.SerialOut.ToString() ?? "";
+    public double TimeMs => Stepped ? _shownUs / 1000 : _board?.TimeMs ?? 0;
+    public string SerialText => Stepped ? _shown?.Serial ?? "" : _board?.SerialOut.ToString() ?? "";
     public IReadOnlyList<string> Warnings => _board?.Warnings ?? (IReadOnlyList<string>)Array.Empty<string>();
     public Arena? Arena => _board?.Robot?.Arena;
     /// <summary>Line of the statement the sketch was executing at the last pause.</summary>
-    public int CurrentLine => _ip?.Line ?? 0;
+    public int CurrentLine => Stepped ? _shown?.Line ?? 0 : _ip?.Line ?? 0;
+    /// <summary>Run without a thread (see the class summary). On by default in the browser.</summary>
+    public bool Stepped { get; init; } = OperatingSystem.IsBrowser();
     /// <summary>The underlying board (advanced use; only touch it between ticks).</summary>
     public ArduinoBoard? Board => _board;
 
@@ -74,6 +81,19 @@ public sealed class ArduinoSession : IDisposable
             return false;
         }
         _targetUs = 0;
+        if (Stepped)
+        {
+            _frames.Clear();
+            _shown = null;
+            _shownUs = _lastSnapUs = 0;
+            _setupDone = _ended = false;
+            _endError = null;
+            _serialLen = -1;
+            _board.AfterAdvance = SteppedGate;
+            IsRunning = true;
+            Record();
+            return true;
+        }
         _board.AfterAdvance = Gate;
         var ip = _ip;
         var board = _board;
@@ -130,6 +150,7 @@ public sealed class ArduinoSession : IDisposable
     {
         if (!IsRunning || _board == null) return;
         realMs = Math.Clamp(realMs, 0, 250);
+        if (Stepped) { SteppedTick(realMs, budgetMs); return; }
         _targetUs = _board.TimeUs + realMs * 1000 * Math.Max(0, SpeedFactor);
         _sliceBudgetMs = Math.Max(1, budgetMs);
         _sliceClock.Restart();
@@ -144,6 +165,13 @@ public sealed class ArduinoSession : IDisposable
     /// <summary>Stops the sketch thread.</summary>
     public void Stop()
     {
+        if (Stepped)
+        {
+            if (IsRunning) _stop = true;
+            IsRunning = false;
+            HasFinished = true;
+            return;
+        }
         if (_thread == null) return;
         _stop = true;
         if (IsRunning)
@@ -160,10 +188,99 @@ public sealed class ArduinoSession : IDisposable
     public void Dispose() => Stop();
 
     // ---------------- state ----------------
-    public PinSnapshot[] GetPins() => _board?.GetPins() ?? Array.Empty<PinSnapshot>();
-    public List<ComponentSnapshot> GetComponents() => _board?.GetComponents() ?? new List<ComponentSnapshot>();
+    public PinSnapshot[] GetPins() => Stepped ? _shown?.Pins ?? Array.Empty<PinSnapshot>() : _board?.GetPins() ?? Array.Empty<PinSnapshot>();
+    public List<ComponentSnapshot> GetComponents() => Stepped ? _shown?.Comps ?? new List<ComponentSnapshot>() : _board?.GetComponents() ?? new List<ComponentSnapshot>();
     public ComponentSnapshot? GetComponent(string id) => GetComponents().FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase));
-    public RobotSnapshot? GetRobot() => _board?.GetRobot();
+    public RobotSnapshot? GetRobot()
+    {
+        if (!Stepped) return _board?.GetRobot();
+        var r = _shown?.Robot;
+        if (r == null || _board?.Robot == null) return r;
+        var trail = _board.Robot.Trail;
+        return new RobotSnapshot
+        {
+            X = r.X, Y = r.Y, AngleDeg = r.AngleDeg, Radius = r.Radius, LeftCommand = r.LeftCommand, RightCommand = r.RightCommand,
+            LeftSpeed = r.LeftSpeed, RightSpeed = r.RightSpeed, Collisions = r.Collisions, ReachedGoal = r.ReachedGoal,
+            GoalTimeMs = r.GoalTimeMs, SonarCm = r.SonarCm, LineLeft = r.LineLeft, LineRight = r.LineRight,
+            LineLeftPos = r.LineLeftPos, LineRightPos = r.LineRightPos, Travelled = r.Travelled, LineRatio = r.LineRatio,
+            Trail = trail.Take(Math.Min(_shown!.TrailCount, trail.Count)).ToList(),
+        };
+    }
+
+    // ---------------- stepped mode ----------------
+    /// <summary>Virtual time between recorded frames.</summary>
+    public const double SnapEveryUs = 10_000;
+    /// <summary>Wall-clock limit of one setup() or loop() call in stepped mode.</summary>
+    public const double MaxCallMs = 3000;
+    const int MaxFrames = 30_000;
+
+    sealed record Frame(double Us, PinSnapshot[] Pins, List<ComponentSnapshot> Comps, RobotSnapshot? Robot, int TrailCount, string Serial, int Line);
+    readonly Queue<Frame> _frames = new();
+    Frame? _shown;
+    double _shownUs, _lastSnapUs;
+    bool _setupDone, _ended;
+    string? _endError, _gateError;
+    string _serial = "";
+    int _serialLen = -1;
+    readonly Stopwatch _callClock = new();
+
+    void Record()
+    {
+        var b = _board!;
+        if (b.SerialOut.Length != _serialLen) { _serialLen = b.SerialOut.Length; _serial = b.SerialOut.ToString(); }
+        _frames.Enqueue(new Frame(b.TimeUs, b.GetPins(), b.GetComponents(), b.GetRobot(false), b.Robot?.Trail.Count ?? 0, _serial, _ip?.Line ?? 0));
+        _lastSnapUs = b.TimeUs;
+    }
+
+    void SteppedGate()
+    {
+        if (_stop) throw new CHalt("parado");
+        if (_board!.TimeUs - _lastSnapUs >= SnapEveryUs) Record();
+        if (_callClock.Elapsed.TotalMilliseconds > MaxCallMs || _frames.Count > MaxFrames)
+        {
+            _gateError = _setupDone && _ip!.Line > 0
+                ? L.F("Na versão web, o simulador ao vivo precisa que setup() e loop() terminem de vez em quando. O programa ficou preso perto da linha {0} (um while sem fim?). Deixe o loop() repetir sozinho.", _ip.Line)
+                : L.T("Na versão web, o simulador ao vivo precisa que setup() e loop() terminem de vez em quando (um while sem fim?). Deixe o loop() repetir sozinho.");
+            throw new CHalt("web");
+        }
+    }
+
+    void SteppedTick(double realMs, double budgetMs)
+    {
+        var b = _board!;
+        _shownUs += realMs * 1000 * Math.Max(0, SpeedFactor);
+        var wall = Stopwatch.StartNew();
+        while (!_ended && b.TimeUs <= _shownUs && wall.Elapsed.TotalMilliseconds < Math.Max(1, budgetMs)) RunUnit();
+        if (!_ended && b.TimeUs < _shownUs) _shownUs = b.TimeUs; // a heavy sketch runs slower than real time
+        while (_frames.Count > 0 && _frames.Peek().Us <= _shownUs) _shown = _frames.Dequeue();
+        if (_ended && _frames.Count == 0)
+        {
+            Error = _endError;
+            IsRunning = false;
+            HasFinished = true;
+        }
+    }
+
+    void RunUnit()
+    {
+        var ip = _ip!;
+        var b = _board!;
+        _callClock.Restart();
+        _gateError = null;
+        try
+        {
+            if (!_setupDone) { _setupDone = true; ip.Call("setup"); }
+            else { ip.Call("loop"); b.Advance(b.LoopOverheadUs); }
+            return;
+        }
+        catch (CHalt) { _endError = _gateError; if (_gateError != null) { _frames.Clear(); _shownUs = b.TimeUs; } } // stuck: show the message now, not after replaying it
+        catch (CExit) { _endError = null; }
+        catch (CError e) { _endError = e.Friendly; }
+        catch (InsufficientExecutionStackException) { _endError = L.T("Erro de execução: recursão profunda demais."); }
+        catch (Exception e) { _endError = L.F("Erro interno do simulador perto da linha {0}: {1}", ip.Line, e.Message); }
+        _ended = true;
+        Record();
+    }
 
     // ---------------- live input ----------------
     public bool PressButton(string id, bool pressed) => _board?.SetButton(id, pressed) ?? false;

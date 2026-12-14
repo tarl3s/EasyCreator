@@ -22,9 +22,8 @@
     {
         var tracks = ContentStore.InArea(a.Id).ToList();
         int done = tracks.Sum(t => Progress.Current.DoneCount(t)), total = tracks.Sum(t => t.Lessons.Count);
-        bool soon = a.Id == "robotics";
-        <a class="card link area-card @(soon ? "locked" : "")" href="@(soon ? null : "area/" + a.Id)">
-            <h2>@($"{a.Icon} {L.T(a.Title)}")@if (soon) { <span class="badge">@L.T("em breve na web")</span> }</h2>
+        <a class="card link area-card" href="area/@a.Id">
+            <h2>@($"{a.Icon} {L.T(a.Title)}")</h2>
             <div class="sub">@L.T(a.Description)</div>
             <div class="bar"><div style="width:@Pct(done, total)"></div></div>
             <div class="small dim">@L.F("{0} de {1} desafios", done, total)</div>

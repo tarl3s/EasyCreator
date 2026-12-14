@@ -1,6 +1,7 @@
 @* One lesson (or a sandbox): theory on the left; on the right the editor + output + checking (code lessons) or the
    questions (quiz/lab lessons). Same rules as the desktop LessonView/LabView. *@
 @inject IJSRuntime JS
+@implements IDisposable
 
 @* Phones show one column at a time: these tabs switch between the lesson text and the work area. *@
 <div class="tabs">
@@ -14,7 +15,14 @@
         {
             <a class="btn" href="sandbox" style="margin-bottom:12px">@L.T("← Voltar")</a>
             <div class="lesson-title">@_lesson.Title</div>
-            <p class="dim">@L.T("Escreva qualquer programa e rode na hora, sem desafio nem correção.")</p>
+            @if (SandboxLeft != null)
+            {
+                @SandboxLeft
+            }
+            else
+            {
+                <p class="dim">@L.T("Escreva qualquer programa e rode na hora, sem desafio nem correção.")</p>
+            }
         }
         else
         {
@@ -68,16 +76,35 @@
     <div class="lesson-right">
         @if (WebBoot.IsRobotics(Track))
         {
-            <div class="notice">
-                <strong>@L.T("🤖 O simulador de Arduino chega em breve na versão web.")</strong><br />
-                @L.T("Por enquanto, leia a teoria aqui ou use o app para Windows para programar o simulador.")
-            </div>
+            <ArduinoPanel Lesson="_lesson" Sandbox="Sandbox" GetCode="CurrentCode" OnReset="Reset" OnPassed="Finish">
+                <CodeBox @ref="_editor" Text="@_code" TextChanged="CodeChanged" Language="@Track.Language" />
+            </ArduinoPanel>
+            @Next
         }
         else if (_lesson.Kind is "quiz" or "lab")
         {
             @if (_lesson.Kind == "lab")
             {
-                <div class="notice">@L.T("🔬 O simulador deste experimento chega em breve na versão web. Por enquanto, responda às perguntas para concluir a lição.")</div>
+                @if (_lab == null)
+                {
+                    <div class="bad">@L.F("Simulador \"{0}\" não encontrado.", _lesson.Lab)</div>
+                }
+                else
+                {
+                    <div class="card lab-card"><WpfView Root="_lab.View" /></div>
+                }
+                @if (_lesson.Goals.Count > 0)
+                {
+                    <div class="card alt">
+                        <div style="font-size:16px"><strong>@L.T("🎯 Metas do experimento")</strong></div>
+                        @foreach (var g in _lesson.Goals)
+                        {
+                            bool met = _labRan && _lab != null && g.IsMet(_lab.Metrics);
+                            string value = _labRan && _lab != null && _lab.Metrics.TryGetValue(g.Metric, out var v) ? "  " + L.F("(agora: {0:G4})", v) : "";
+                            <div class="@(met ? "good" : "")">@(met ? "✓" : "○") @g.Description@value</div>
+                        }
+                    </div>
+                }
             }
             @for (int i = 0; i < _lesson.Questions.Count; i++)
             {
@@ -103,8 +130,11 @@
             {
                 int right = _lesson.Questions.Select((q, i) => q.IsCorrect(_answers[i]) ? 1 : 0).Sum();
                 bool all = right == _lesson.Questions.Count;
-                <div class="@(all ? "good" : "bad")" style="font-size:16px;font-weight:600">
-                    @(all ? L.T("🎉 Tudo certo!") : L.F("{0} de {1} respostas certas.", right, _lesson.Questions.Count))
+                bool goalsOk = GoalsOk;
+                <div class="@(all && goalsOk ? "good" : "bad")" style="font-size:16px;font-weight:600">
+                    @(all && goalsOk ? L.T("🎉 Tudo certo!")
+                        : !goalsOk ? (_labRan ? L.T("Algumas metas do experimento ainda não foram cumpridas.") : L.T("Rode o experimento primeiro."))
+                        : L.F("{0} de {1} respostas certas.", right, _lesson.Questions.Count))
                 </div>
             }
             @Next
@@ -148,8 +178,14 @@
     [Parameter, EditorRequired] public Track Track { get; set; } = null!;
     [Parameter] public int Index { get; set; }
     [Parameter] public bool Sandbox { get; set; }
+    /// <summary>Sandbox only: replaces the help text in the left column (the robotics bench puts its parts editor here).</summary>
+    [Parameter] public RenderFragment? SandboxLeft { get; set; }
 
     Lesson _lesson = null!;
+    ILab? _lab;
+    bool _labRan;
+
+    bool GoalsOk => _lesson.Kind != "lab" || _lesson.Goals.Count == 0 || (_labRan && _lab != null && _lesson.Goals.All(g => g.IsMet(_lab.Metrics)));
     ILanguageRunner? _runner;
     CodeBox? _editor;
     string _code = "", _stdin = "", _output = "";
@@ -174,7 +210,18 @@
         if (Sandbox) _tab = 1;
         _answers = new string[_lesson.Questions.Count];
         Array.Fill(_answers, "");
+        if (_lesson.Kind == "lab" && !WebBoot.IsRobotics(Track))
+        {
+            _lab = LabRegistry.Create(_lesson.Lab);
+            if (_lab != null)
+            {
+                _lab.Load(_lesson.LabParams);
+                _lab.Finished += () => InvokeAsync(() => { _labRan = true; StateHasChanged(); });
+            }
+        }
     }
+
+    public void Dispose() => _lab?.Stop();
 
     protected override void OnAfterRender(bool first)
     {
@@ -247,7 +294,7 @@
     void VerifyAnswers()
     {
         _checked = true;
-        if (_lesson.Questions.Select((q, i) => q.IsCorrect(_answers[i])).All(ok => ok)) Finish();
+        if (GoalsOk && _lesson.Questions.Select((q, i) => q.IsCorrect(_answers[i])).All(ok => ok)) Finish();
     }
 
     void Finish()

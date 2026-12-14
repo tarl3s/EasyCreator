@@ -20,6 +20,8 @@
         if (Quick) { Log("DONE"); return; }
         await PythonCases();
         await CSharpCases();
+        LabCases();
+        await ArduinoCases();
         var total = System.Diagnostics.Stopwatch.StartNew();
         int lessonsOk = 0, lessonsBad = 0, exOk = 0, exBad = 0, drawn = 0, drawBad = 0;
         foreach (var t in ContentStore.Tracks)
@@ -39,7 +41,7 @@
                     Exercise ex;
                     try { ex = ExerciseRegistry.ByLesson[l.Id].Make(l, d, new Random(7)); drawn++; }
                     catch (Exception e) { drawBad++; Log($"DRAW FAIL {t.Id}/{l.Id}/{d}: {e.Message}"); continue; }
-                    if (!ex.IsCode || runner == null || WebBoot.IsRobotics(t)) continue;
+                    if (!ex.IsCode || runner == null) continue;
                     var r = await Grader.GradeAsync(runner, new Lesson { Tests = ex.Tests }, ex.Solution, CancellationToken.None);
                     if (Grader.AllPassed(r)) exOk++;
                     else { exBad++; Log($"EXERCISE FAIL {t.Id}/{l.Id}/{d}: {First(r)}"); }
@@ -50,6 +52,68 @@
         }
         Log($"lessons ok={lessonsOk} fail={lessonsBad}; code exercises ok={exOk} fail={exBad}; draws={drawn} fail={drawBad}; tracks={ContentStore.Tracks.Count}; content errors={ContentStore.Errors.Count}");
         Log("DONE");
+    }
+
+    /// <summary>Every lab lesson as on the desktop (Tests/LabTests.cs: solution meets the goals, defaults miss one), and
+    /// every lab's view built and drawn once, so a WPF call the browser stand-in lacks shows up here.</summary>
+    void LabCases()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var log = new System.IO.StringWriter();
+        int fails = LabTests.Run(log);
+        foreach (var line in log.ToString().Split('\n').Where(l => l.Contains("FAIL") || l.StartsWith("==")))
+            Log("LAB " + line.Trim());
+        int drawn = 0, drawBad = 0;
+        foreach (var id in LabRegistry.Types.Keys.OrderBy(k => k))
+        {
+            try
+            {
+                var lab = LabRegistry.Create(id)!;
+                var l = ContentStore.Tracks.SelectMany(t => t.Lessons).FirstOrDefault(x => x.Lab == id);
+                if (l != null) { lab.Load(l.LabParams); lab.SetInputs(l.SolutionInputs); }
+                var view = lab.View;
+                lab.RunToEnd();
+                foreach (var e in Walk(view).Where(e => e.DrawsItself))
+                {
+                    if (e is System.Windows.FrameworkElement f && f.ActualWidth == 0)
+                        f.SetActualSize(double.IsNaN(f.Width) ? 500 : f.Width, double.IsNaN(f.Height) ? 260 : f.Height);
+                    e.Render(new System.Windows.Media.DrawingContext(new System.Windows.Media.DrawList()));
+                }
+                lab.Stop();
+                drawn++;
+            }
+            catch (Exception e) { drawBad++; Log($"LAB VIEW FAIL {id}: {e}"); }
+        }
+        Log($"labs: test failures={fails}; views drawn={drawn} fail={drawBad} in {sw.Elapsed.TotalSeconds:0}s");
+    }
+
+    static IEnumerable<System.Windows.UIElement> Walk(System.Windows.UIElement e) =>
+        new[] { e }.Concat(e is System.Windows.FrameworkElement f ? f.LogicalChildren.SelectMany(Walk) : Enumerable.Empty<System.Windows.UIElement>());
+
+    /// <summary>Robotics lessons graded by the Arduino simulator in this one thread (solution passes, starter fails),
+    /// and the live session replaying a blink in real time.</summary>
+    async Task ArduinoCases()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int ok = 0, bad = 0;
+        foreach (var t in ContentStore.Tracks.Where(WebBoot.IsRobotics))
+            foreach (var l in t.Lessons.Where(l => l.Checks.Count > 0))
+            {
+                var sol = await new EasyCreator.Arduino.ArduinoSimulator().GradeAsync(l, l.Solution);
+                var st = await new EasyCreator.Arduino.ArduinoSimulator().GradeAsync(l, l.Starter);
+                Log($"  {l.Id}: {sw.Elapsed.TotalSeconds:0.0}s");
+                if (sol.All(o => o.Passed) && st.Any(o => !o.Passed)) ok++;
+                else { bad++; Log($"ARDUINO FAIL {l.Id}: {string.Join(" | ", sol.Where(o => !o.Passed).Select(o => o.Description + ": " + o.Detail))}"); }
+                await Task.Delay(1);
+            }
+        using var s = new EasyCreator.Arduino.ArduinoSession();
+        s.Start("void setup(){ pinMode(13, OUTPUT); } void loop(){ digitalWrite(13, HIGH); delay(500); digitalWrite(13, LOW); delay(500); }",
+            new[] { new ComponentSpec { Id = "led1", Type = "led", Pins = new() { ["pin"] = 13 } } });
+        int changes = 0; bool? last = null;
+        for (int i = 0; i < 60; i++) { s.Tick(33); bool on = s.GetComponent("led1")?.On == true; if (last != null && on != last) changes++; last = on; }
+        bool live = s.Stepped && changes is >= 3 and <= 5;
+        Log($"{(live ? "ARDUINO ok  " : "ARDUINO FAIL")} live blink: stepped={s.Stepped} changes={changes} t={s.TimeMs:0}");
+        Log($"arduino lessons ok={ok} fail={bad} in {sw.Elapsed.TotalSeconds:0}s");
     }
 
     /// <summary>Python behaviours the lessons rely on: timeouts (and recovery after one), friendly errors, input().</summary>

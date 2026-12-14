@@ -26,6 +26,11 @@ public sealed class ArduinoSimulator : IArduinoSimulator
     public Task<List<CheckOutcome>> GradeAsync(Lesson lesson, string sketch, CancellationToken ct = default)
     {
         var tcs = new TaskCompletionSource<List<CheckOutcome>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (OperatingSystem.IsBrowser()) // one thread in WebAssembly: grade inline
+        {
+            try { return Task.FromResult(Grade(lesson.Components, lesson.Checks, sketch, ct)); }
+            catch (Exception e) { return Task.FromResult(lesson.Checks.Select(c => new CheckOutcome(false, Describe(c), L.F("Erro interno do simulador: {0}", e.Message))).ToList()); }
+        }
         var th = new Thread(() =>
         {
             try { tcs.TrySetResult(Grade(lesson.Components, lesson.Checks, sketch, ct)); }

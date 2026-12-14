@@ -373,43 +373,72 @@ public static partial class ArduinoTests
     // ===================================================================== live session
     static void RunSessionTests()
     {
+        RunSessionTests(false);
+        RunSessionTests(true);
+        RunSteppedTests();
+    }
+
+    /// <summary><paramref name="stepped"/>: the browser mode (no thread, frames replayed).</summary>
+    static void RunSessionTests(bool stepped)
+    {
+        string w = stepped ? " (web)" : "";
         var comps = new List<ComponentSpec> { Comp("led1", "led", ("pin", 13)), Comp("btn1", "button", ("pin", 2)) };
-        using (var s = new ArduinoSession())
+        using (var s = new ArduinoSession { Stepped = stepped })
         {
             bool ok = s.Start("void setup(){ pinMode(13, OUTPUT); pinMode(2, INPUT_PULLUP); Serial.begin(9600); Serial.println(\"pronto\"); }\n" +
                               "void loop(){ digitalWrite(13, digitalRead(2) == LOW ? HIGH : LOW); delay(5); }", comps);
-            Check("sessão: Start", ok && s.IsRunning, s.Error ?? "");
+            Check("sessão: Start" + w, ok && s.IsRunning, s.Error ?? "");
             s.SpeedFactor = 4;
             for (int i = 0; i < 10; i++) s.Tick(16);
             bool off = s.GetComponent("led1")?.On == false;
             s.PressButton("btn1", true);
             for (int i = 0; i < 5; i++) s.Tick(16);
             bool on = s.GetComponent("led1")?.On == true;
-            Check("sessão: botão ao vivo acende o LED", off && on && s.TimeMs > 900 && s.SerialText.Contains("pronto"),
+            Check("sessão: botão ao vivo acende o LED" + w, off && on && s.TimeMs > 900 && s.SerialText.Contains("pronto"),
                 $"off={off} on={on} t={s.TimeMs} serial={s.SerialText}");
-            Check("sessão: pinos expostos", s.GetPins().Length == 20 && s.GetPins()[13].Value == 255);
+            Check("sessão: pinos expostos" + w, s.GetPins().Length == 20 && s.GetPins()[13].Value == 255);
             s.Stop();
-            Check("sessão: Stop", !s.IsRunning);
+            Check("sessão: Stop" + w, !s.IsRunning);
         }
-        using (var s = new ArduinoSession())
+        using (var s = new ArduinoSession { Stepped = stepped })
         {
             bool ok = s.Start("void setup(){ int x = 1 }", comps);
-            Check("sessão: erro de compilação", !ok && s.Error != null && s.Error.Contains("';'"), s.Error ?? "");
+            Check("sessão: erro de compilação" + w, !ok && s.Error != null && s.Error.Contains("';'"), s.Error ?? "");
         }
-        using (var s = new ArduinoSession())
+        using (var s = new ArduinoSession { Stepped = stepped })
         {
             s.Start("int v[2]; int i; void setup(){ } void loop(){ v[i++] = 1; delay(100); }", comps);
             for (int i = 0; i < 30 && s.IsRunning; i++) s.Tick(50);
-            Check("sessão: erro de execução", !s.IsRunning && s.Error != null && s.Error.Contains("fora dos limites"), s.Error ?? "(sem erro)");
+            Check("sessão: erro de execução" + w, !s.IsRunning && s.Error != null && s.Error.Contains("fora dos limites"), s.Error ?? "(sem erro)");
         }
         // robot arena exposed
         var robot = new List<ComponentSpec> { new() { Id = "r", Type = "robot", Color = "obstacles", Pins = new() { ["in1"] = 8, ["in2"] = 7, ["ena"] = 5, ["in3"] = 4, ["in4"] = 2, ["enb"] = 6, ["trig"] = 10, ["echo"] = 11, ["lineL"] = 14, ["lineR"] = 15 } } };
-        using (var s = new ArduinoSession())
+        using (var s = new ArduinoSession { Stepped = stepped })
         {
             s.Start("void setup(){ pinMode(8,OUTPUT); pinMode(7,OUTPUT); pinMode(4,OUTPUT); pinMode(2,OUTPUT); digitalWrite(8,HIGH); digitalWrite(4,HIGH); analogWrite(5,200); analogWrite(6,200); } void loop(){ }", robot);
             for (int i = 0; i < 30; i++) s.Tick(33);
             var r = s.GetRobot();
-            Check("sessão: robô anda e arena exposta", r != null && r.X > s.Arena!.Start.X + 5 && s.Arena.Obstacles.Count > 0, r == null ? "sem robô" : $"x={r.X}");
+            Check("sessão: robô anda e arena exposta" + w, r != null && r.X > s.Arena!.Start.X + 5 && s.Arena.Obstacles.Count > 0, r == null ? "sem robô" : $"x={r.X}");
+        }
+    }
+
+    static void RunSteppedTests()
+    {
+        var led = new List<ComponentSpec> { Comp("led1", "led", ("pin", 13)) };
+        using (var s = new ArduinoSession { Stepped = true })
+        {
+            // blink: one loop() call spans 1 s of virtual time, so the frames must replay the LED turning on and off
+            s.Start("void setup(){ pinMode(13, OUTPUT); } void loop(){ digitalWrite(13, HIGH); delay(500); digitalWrite(13, LOW); delay(500); }", led);
+            var seen = new List<bool>();
+            for (int i = 0; i < 60; i++) { s.Tick(33); seen.Add(s.GetComponent("led1")?.On == true); }
+            int changes = seen.Zip(seen.Skip(1)).Count(p => p.First != p.Second);
+            Check("sessão (web): pisca em tempo real", changes >= 3 && changes <= 5 && Math.Abs(s.TimeMs - 1980) < 40, $"trocas={changes} t={s.TimeMs}");
+        }
+        using (var s = new ArduinoSession { Stepped = true })
+        {
+            s.Start("void setup(){ pinMode(13, OUTPUT); } void loop(){ while (1) { digitalWrite(13, HIGH); } }", led);
+            for (int i = 0; i < 200 && s.IsRunning; i++) s.Tick(33);
+            Check("sessão (web): while sem fim vira mensagem", !s.IsRunning && s.Error != null && s.Error.Contains("loop()"), s.Error ?? "(sem erro)");
         }
     }
 }

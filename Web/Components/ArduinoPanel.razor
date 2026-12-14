@@ -1,0 +1,322 @@
+@* Robotics lessons on the web: the live Arduino simulation (parts you can press and turn, robot arena, Serial Monitor)
+   and grading. Same behavior as the desktop LessonView.Robotics; the session runs in stepped mode (see ArduinoSession). *@
+@using System.Globalization
+@using EasyCreator.Arduino
+@implements IDisposable
+
+<div class="row">
+    <button class="btn" disabled="@_busy" @onclick="Toggle">@(_session != null ? L.T("■ Parar") : L.T("▶ Simular"))</button>
+    @if (!Sandbox)
+    {
+        <button class="btn accent" disabled="@_busy" @onclick="Check">@L.T("✔ Corrigir")</button>
+    }
+    <button class="btn" disabled="@_busy" @onclick="Reset">@L.T("↺ Recomeçar")</button>
+    <select class="btn" @onchange="SpeedChanged" title="@L.T("Velocidade")">
+        @foreach (var s in Speeds)
+        {
+            <option value="@s.ToString(CultureInfo.InvariantCulture)" selected="@(s == _speed)">@(s.ToString(CultureInfo.InvariantCulture))x</option>
+        }
+    </select>
+    <span class="small dim">@_status</span>
+</div>
+
+@ChildContent
+
+<div class="sim @(HasRobot ? "with-robot" : "")">
+    @if (HasRobot)
+    {
+        <div class="arena">@Arena()</div>
+    }
+    <div class="parts">
+        @foreach (var spec in Lesson.Components.Where(c => c.Type != "robot"))
+        {
+            var snap = _snaps.GetValueOrDefault(spec.Id);
+            <div class="part card @(spec.Type == "lcd" ? "wide" : "")">
+                <div><strong>@spec.Id</strong></div>
+                <div class="small dim">@L.T(TypeName(spec.Type)) · @string.Join(" ", spec.Pins.Select(p => $"{p.Key}:{p.Value}"))</div>
+                <div class="part-visual">@Part(spec, snap)</div>
+                <div class="small dim">@snap?.Text</div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="panes">
+    <div>
+        <div class="pane-title">@L.T("Monitor serial")</div>
+        <pre class="output @(_outputBad ? "bad" : "")">@_output</pre>
+    </div>
+    @if (!Sandbox)
+    {
+        <div>
+            <div class="pane-title">@L.T("Correção")</div>
+            <div class="results">
+                @if (_checking)
+                {
+                    <div class="dim small">@L.T("Simulando e corrigindo…")</div>
+                }
+                else if (_outcomes != null)
+                {
+                    bool all = _outcomes.Count > 0 && _outcomes.All(o => o.Passed);
+                    <div class="@(all ? "good" : "bad")" style="font-size:16px;font-weight:600">
+                        @(all ? L.T("🎉 Tudo certo!") : L.F("{0} de {1} verificações passaram", _outcomes.Count(o => o.Passed), _outcomes.Count))
+                    </div>
+                    @foreach (var o in _outcomes)
+                    {
+                        <div style="margin-top:6px">
+                            <div class="@(o.Passed ? "good" : "bad") small"><strong>@(o.Passed ? "✓" : "✗") @o.Description</strong></div>
+                            @if (!o.Passed && o.Detail.Length > 0)
+                            {
+                                <div class="small dim">@o.Detail</div>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Lesson Lesson { get; set; } = null!;
+    [Parameter] public bool Sandbox { get; set; }
+    [Parameter, EditorRequired] public Func<Task<string>> GetCode { get; set; } = null!;
+    [Parameter] public EventCallback OnReset { get; set; }
+    [Parameter] public EventCallback OnPassed { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    static readonly double[] Speeds = { 0.25, 0.5, 1, 2, 4 };
+    ArduinoSession? _session;
+    Dictionary<string, ComponentSnapshot> _snaps = new();
+    RobotSnapshot? _robot;
+    List<CheckOutcome>? _outcomes;
+    string _output = "", _status = "";
+    bool _outputBad, _busy, _checking, _disposed;
+    double _speed = 1;
+    readonly Dictionary<string, double> _wheel = new();
+    readonly Dictionary<string, double> _inputs = new();
+    int _loop;
+
+    bool HasRobot => Lesson.Components.Any(c => c.Type == "robot");
+
+    protected override void OnInitialized() => _status = L.T("Parado");
+
+    async Task Toggle()
+    {
+        if (_session != null) { Stop(false); return; }
+        var code = await GetCode();
+        var robot = Lesson.Components.FirstOrDefault(c => c.Type == "robot");
+        var s = new ArduinoSession { SpeedFactor = _speed };
+        if (!s.Start(code, Lesson.Components, robot?.Color))
+        {
+            _output = s.Error ?? L.T("Erro ao compilar.");
+            _outputBad = true;
+            return;
+        }
+        // the sliders keep their position between runs
+        foreach (var (id, v) in _inputs) Apply(s, id, v);
+        _session = s;
+        _outputBad = false;
+        _ = Loop(++_loop, s);
+    }
+
+    async Task Loop(int id, ArduinoSession s)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        double last = 0;
+        while (!_disposed && id == _loop && _session == s)
+        {
+            await Task.Delay(16);
+            if (_disposed || id != _loop || _session != s) return;
+            double now = clock.Elapsed.TotalMilliseconds;
+            s.Tick(Math.Min(100, now - last));
+            last = now;
+            Show(s);
+            if (!s.IsRunning || s.HasFinished) Stop(true);
+            StateHasChanged();
+        }
+    }
+
+    void Show(ArduinoSession s)
+    {
+        foreach (var c in s.GetComponents())
+        {
+            if (c.Type == "motor") _wheel[c.Id] = _wheel.GetValueOrDefault(c.Id) + c.Speed * 0.05;
+            _snaps[c.Id] = c;
+        }
+        _robot = s.GetRobot();
+        var serial = s.SerialText;
+        if (s.Error != null) serial += (serial.Length > 0 ? "\n" : "") + s.Error;
+        else if (s.Warnings.Count > 0) serial += "\n⚠ " + string.Join("\n⚠ ", s.Warnings);
+        _output = serial;
+        _outputBad = s.Error != null;
+        _status = s.CurrentLine > 0 ? L.F("t = {0:0.0} s · linha {1}", s.TimeMs / 1000, s.CurrentLine) : $"t = {s.TimeMs / 1000:0.0} s";
+    }
+
+    void Stop(bool keepOutput)
+    {
+        _session?.Dispose();
+        _session = null;
+        _loop++;
+        if (!keepOutput) _status = L.T("Parado");
+    }
+
+    void SpeedChanged(ChangeEventArgs e)
+    {
+        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) _speed = v;
+        if (_session != null) _session.SpeedFactor = _speed;
+    }
+
+    async Task Reset()
+    {
+        Stop(false);
+        await OnReset.InvokeAsync();
+    }
+
+    async Task Check()
+    {
+        Stop(false);
+        var code = await GetCode();
+        _busy = _checking = true;
+        _outcomes = null;
+        StateHasChanged();
+        await Task.Delay(30); // paint "Simulando…" before grading takes the (only) thread
+        try
+        {
+            _outcomes = await new ArduinoSimulator().GradeAsync(Lesson, code);
+            if (_outcomes.Count > 0 && _outcomes.All(o => o.Passed)) await OnPassed.InvokeAsync();
+        }
+        finally { _busy = _checking = false; }
+    }
+
+    void Press(string id, bool down) => _session?.PressButton(id, down);
+
+    void Input(ComponentSpec spec, ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return;
+        _inputs[spec.Id] = v;
+        if (_session != null) Apply(_session, spec.Id, v);
+    }
+
+    void Apply(ArduinoSession s, string id, double v)
+    {
+        var spec = Lesson.Components.First(c => c.Id == id);
+        if (spec.Type == "ultrasonic") s.SetDistance(id, v);
+        else s.SetAnalog(id, (int)v);
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _session?.Dispose();
+    }
+
+    static string TypeName(string t) => t switch
+    {
+        "led" => "LED", "rgbled" => "LED RGB", "button" => "Botão", "pot" => "Potenciômetro", "servo" => "Servo",
+        "buzzer" => "Buzzer", "ultrasonic" => "Ultrassom", "ldr" => "LDR (luz)", "motor" => "Motor DC", "lcd" => "LCD",
+        _ => t,
+    };
+
+    static (int R, int G, int B) LedColor(string name) => name.ToLowerInvariant() switch
+    {
+        "green" or "verde" => (60, 230, 110),
+        "yellow" or "amarelo" => (255, 215, 60),
+        "blue" or "azul" => (70, 140, 255),
+        "white" or "branco" => (255, 255, 255),
+        _ => (255, 60, 60),
+    };
+
+    static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    RenderFragment Part(ComponentSpec spec, ComponentSnapshot? s) => __builder =>
+    {
+        switch (spec.Type)
+        {
+            case "led":
+            case "rgbled":
+            {
+                string fill = "var(--bg3)", glow = "none";
+                if (s?.On == true)
+                {
+                    var (r, g, b) = spec.Type == "rgbled" ? (s.R, s.G, s.B) : LedColor(spec.Color);
+                    double k = spec.Type == "rgbled" ? 1 : 0.35 + 0.65 * Math.Clamp(s.Brightness / 255.0, 0, 1);
+                    fill = $"rgb({(int)(r * k)},{(int)(g * k)},{(int)(b * k)})";
+                    glow = $"0 0 18px 4px {fill}";
+                }
+                <div class="led" style="background:@fill;box-shadow:@glow"></div>
+                break;
+            }
+            case "button":
+                <button class="btn @(s?.Pressed == true ? "accent" : "")" style="touch-action:none"
+                        @onpointerdown="() => Press(spec.Id, true)" @onpointerup="() => Press(spec.Id, false)"
+                        @onpointerleave="() => Press(spec.Id, false)" @onpointercancel="() => Press(spec.Id, false)">@L.T("Segure")</button>
+                break;
+            case "pot":
+            case "ldr":
+            case "ultrasonic":
+            {
+                bool dist = spec.Type == "ultrasonic";
+                double v = _inputs.TryGetValue(spec.Id, out var x) ? x : dist ? 100 : 512;
+                <input type="range" min="@(dist ? 2 : 0)" max="@(dist ? 300 : 1023)" value="@F(v)" @oninput="e => Input(spec, e)" />
+                break;
+            }
+            case "servo":
+            {
+                double a = Math.PI * (s?.Position ?? 90) / 180.0;
+                <svg width="120" height="64" viewBox="0 0 120 64">
+                    <rect x="40" y="44" width="40" height="20" rx="3" fill="var(--bg3)" />
+                    <line x1="60" y1="54" x2="@F(60 + Math.Cos(Math.PI - a) * 46)" y2="@F(54 - Math.Sin(Math.PI - a) * 46)"
+                          stroke="var(--accent)" stroke-width="5" stroke-linecap="round" />
+                </svg>
+                break;
+            }
+            case "motor":
+                <svg width="54" height="54" viewBox="0 0 54 54">
+                    <circle cx="27" cy="27" r="25" fill="var(--bg3)" stroke="var(--border)" stroke-width="3" />
+                    <rect x="25" y="4" width="4" height="46" fill="var(--accent)" transform="rotate(@F(_wheel.GetValueOrDefault(spec.Id)) 27 27)" />
+                </svg>
+                break;
+            case "lcd":
+                <pre class="lcd">@string.Join("\n", s?.LcdLines ?? Array.Empty<string>())</pre>
+                break;
+            case "buzzer":
+                <div style="font-size:32px">@(s?.Frequency > 0 ? "🔊" : "🔈")</div>
+                break;
+        }
+    };
+
+    RenderFragment Arena() => __builder =>
+    {
+        var arena = _session?.Arena ?? EasyCreator.Arduino.Arena.Create(Lesson.Components.First(c => c.Type == "robot").Color);
+        var r = _robot;
+        var pos = r != null ? new Vec2(r.X, r.Y) : arena.Start;
+        double angle = (r?.AngleDeg ?? arena.StartAngleDeg) * Math.PI / 180, radius = r?.Radius ?? 8;
+        string Pts(IEnumerable<Vec2> ps) => string.Join(" ", ps.Select(p => F(p.X) + "," + F(p.Y)));
+        <svg viewBox="0 0 @F(arena.Width) @F(arena.Height)" preserveAspectRatio="xMidYMid meet">
+            @if (arena.Line.Count > 1)
+            {
+                <polyline points="@Pts(arena.Line)" fill="none" stroke="#E6E6EA" stroke-width="@F(arena.LineWidth)" stroke-linejoin="round" />
+            }
+            @foreach (var w in arena.Walls)
+            {
+                <line x1="@F(w.A.X)" y1="@F(w.A.Y)" x2="@F(w.B.X)" y2="@F(w.B.Y)" stroke="var(--dim)" stroke-width="3" vector-effect="non-scaling-stroke" />
+            }
+            @foreach (var b in arena.Obstacles)
+            {
+                <rect x="@F(b.X)" y="@F(b.Y)" width="@F(b.W)" height="@F(b.H)" rx="2" fill="var(--bad)" />
+            }
+            @if (arena.Goal is { } g)
+            {
+                <circle cx="@F(g.X)" cy="@F(g.Y)" r="@F(arena.GoalRadius)" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" />
+            }
+            @if (r?.Trail.Count > 1)
+            {
+                <polyline points="@Pts(r.Trail)" fill="none" stroke="var(--accent)" stroke-width="1.5" opacity="0.5" vector-effect="non-scaling-stroke" />
+            }
+            <circle cx="@F(pos.X)" cy="@F(pos.Y)" r="@F(radius)" fill="var(--bg3)" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+            <line x1="@F(pos.X)" y1="@F(pos.Y)" x2="@F(pos.X + Math.Cos(angle) * radius * 1.4)" y2="@F(pos.Y + Math.Sin(angle) * radius * 1.4)"
+                  stroke="var(--accent)" stroke-width="3" vector-effect="non-scaling-stroke" />
+        </svg>
+    };
+}
