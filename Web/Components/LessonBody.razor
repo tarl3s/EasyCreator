@@ -176,6 +176,12 @@
         Array.Fill(_answers, "");
     }
 
+    protected override void OnAfterRender(bool first)
+    {
+        // Start downloading Python while the student reads the lesson.
+        if (first && _runner is PyodideRunner py) _ = py.PreloadAsync();
+    }
+
     void CodeChanged(string text)
     {
         _code = text;
@@ -199,7 +205,7 @@
     {
         if (_runner == null) return;
         var code = await CurrentCode();
-        await Busy(L.T("Rodando…"));
+        await Busy(await WebBoot.RunningMessage(_runner, L.T("Rodando…")));
         try
         {
             var r = await _runner.RunAsync(code, _stdin, TimeSpan.FromSeconds(5));
@@ -217,7 +223,7 @@
         if (_runner == null) return;
         var code = await CurrentCode();
         _results = null;
-        await Busy(L.T("Corrigindo…"));
+        await Busy(await WebBoot.RunningMessage(_runner, L.T("Corrigindo…")));
         try
         {
             _results = await Grader.GradeAsync(_runner, _lesson, code, CancellationToken.None);

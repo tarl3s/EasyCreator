@@ -46,7 +46,7 @@
                     <button class="btn" @onclick="ShowCodeSolution">@L.T("👀 Ver solução")</button>
                 </div>
                 <div style="margin-top:8px">
-                    @if (_busy) { <span class="dim small">@L.T("Corrigindo…")</span> }
+                    @if (_busy) { <span class="dim small">@_busyText</span> }
                     <TestResults Results="_results" ShowAll="false" />
                     @if (_results != null && Grader.AllPassed(_results)) { <div class="md">@Md.Html(_ex.Explanation)</div> }
                     @if (_showSolution)
@@ -103,7 +103,7 @@
     ILanguageRunner? _runner;
     Exercise? _ex;
     CodeBox? _editor;
-    string _error = "", _answer = "", _code = "";
+    string _error = "", _answer = "", _code = "", _busyText = "";
     Feedback _feedback;
     bool _busy, _showSolution;
     List<TestResult>? _results;
@@ -115,6 +115,11 @@
         if (_track == null || _lesson == null) return;
         _runner = WebBoot.RunnerFor(_track.Language);
         Generate();
+    }
+
+    protected override void OnAfterRender(bool first)
+    {
+        if (first && _runner is PyodideRunner py) _ = py.PreloadAsync();
     }
 
     void Generate()
@@ -140,6 +145,7 @@
     {
         if (_runner == null || _ex == null) return;
         var code = _editor == null ? _code : await _editor.Current();
+        _busyText = await WebBoot.RunningMessage(_runner, L.T("Corrigindo…"));
         _busy = true; _results = null;
         StateHasChanged();
         await Task.Delay(30);

@@ -12,5 +12,7 @@
   "executar código: em breve na web": "ejecutar código: pronto en la web",
   "Lição não encontrada.": "Lección no encontrada.",
   "em breve na web": "pronto en la web",
-  "Termine a lição anterior para liberar esta.": "Termina la lección anterior para desbloquear esta."
+  "Termine a lição anterior para liberar esta.": "Termina la lección anterior para desbloquear esta.",
+  "Não foi possível baixar o Python: {0}. Confira a internet e tente de novo.": "No se pudo descargar Python: {0}. Revisa tu conexión a internet e inténtalo de nuevo.",
+  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Descargando Python (solo la primera vez, unos 10 MB)…"
 }

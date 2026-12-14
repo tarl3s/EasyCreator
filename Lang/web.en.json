@@ -12,5 +12,7 @@
   "executar código: em breve na web": "running code: coming soon on the web",
   "Lição não encontrada.": "Lesson not found.",
   "em breve na web": "coming soon on the web",
-  "Termine a lição anterior para liberar esta.": "Finish the previous lesson to unlock this one."
+  "Termine a lição anterior para liberar esta.": "Finish the previous lesson to unlock this one.",
+  "Não foi possível baixar o Python: {0}. Confira a internet e tente de novo.": "Could not download Python: {0}. Check your internet connection and try again.",
+  "Baixando o Python (só na primeira vez, uns 10 MB)…": "Downloading Python (first time only, about 10 MB)…"
 }

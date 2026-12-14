@@ -33,19 +33,28 @@ public static class WebBoot
         {
             try { js.InvokeVoid("localStorage.setItem", ProgressKey, File.ReadAllText(Progress.FilePath)); } catch { }
         };
+        Python = new PyodideRunner(js);
         L.Init();
     }
 
     static readonly JsRunner Js = new();
     static readonly CInterp.CRunner C = new();
+    public static PyodideRunner Python { get; private set; } = null!;
 
     /// <summary>The runner for a language in the browser; null while it is not available on the web yet.</summary>
     public static ILanguageRunner? RunnerFor(string language) => language switch
     {
         "javascript" => Js,
         "c" => C,
+        "python" => Python,
         _ => null,
     };
+
+    /// <summary>What to show while code runs: the first Python run also downloads Python (about 10 MB, once).</summary>
+    public static async Task<string> RunningMessage(ILanguageRunner runner, string normal) =>
+        runner is PyodideRunner py && !await py.IsReadyAsync()
+            ? L.T("Baixando o Python (só na primeira vez, uns 10 MB)…")
+            : normal;
 
     public static bool IsRobotics(Track t) => t.Area == "robotics";
 }

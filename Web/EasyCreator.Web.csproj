@@ -18,7 +18,7 @@
     <Compile Include="..\Core\**\*.cs" LinkBase="Shared\Core" />
     <Compile Include="..\CInterp\**\*.cs" LinkBase="Shared\CInterp" />
     <Compile Include="..\Exercises\**\*.cs" LinkBase="Shared\Exercises" />
-    <Compile Include="..\Runners\RunnerUtil.cs;..\Runners\JsRunner.cs" LinkBase="Shared\Runners" />
+    <Compile Include="..\Runners\RunnerUtil.cs;..\Runners\JsRunner.cs;..\Runners\PythonErrors.cs" LinkBase="Shared\Runners" />
     <!-- Lessons and translations are embedded and written to the browser's in-memory disk at startup (WebBoot),
          so ContentStore and L read them exactly like the desktop app does. -->
     <EmbeddedResource Include="..\Content\**\*.json" LogicalName="data/Content/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />

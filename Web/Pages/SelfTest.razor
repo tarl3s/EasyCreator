@@ -18,6 +18,7 @@
         Log($"lang={L.Lang} base={AppContext.BaseDirectory} langFiles={(System.IO.Directory.Exists(langDir) ? System.IO.Directory.GetFiles(langDir).Length : -1)} " +
             $"enFiles={(System.IO.Directory.Exists(langDir) ? System.IO.Directory.GetFiles(langDir, "*.en.json").Length : -1)} dict={L.Dictionary("en").Count} sample={L.T("← Voltar")}");
         if (Quick) { Log("DONE"); return; }
+        await PythonCases();
         var total = System.Diagnostics.Stopwatch.StartNew();
         int lessonsOk = 0, lessonsBad = 0, exOk = 0, exBad = 0, drawn = 0, drawBad = 0;
         foreach (var t in ContentStore.Tracks)
@@ -48,6 +49,28 @@
         }
         Log($"lessons ok={lessonsOk} fail={lessonsBad}; code exercises ok={exOk} fail={exBad}; draws={drawn} fail={drawBad}; tracks={ContentStore.Tracks.Count}; content errors={ContentStore.Errors.Count}");
         Log("DONE");
+    }
+
+    /// <summary>Python behaviours the lessons rely on: timeouts (and recovery after one), friendly errors, input().</summary>
+    async Task PythonCases()
+    {
+        var py = WebBoot.Python;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        async Task Case(string name, string code, string stdin, Func<RunResult, bool> ok)
+        {
+            var r = await py.RunAsync(code, stdin, TimeSpan.FromSeconds(2));
+            bool pass = ok(r);
+            Log($"{(pass ? "PY ok  " : "PY FAIL")} {name}: ok={r.Ok} out=[{(r.Stdout.Length > 60 ? r.Stdout[..60] + "…" : r.Stdout).Trim()}] err=[{(r.Error.Length > 120 ? r.Error[..120] : r.Error).Replace('\n', ' ')}] {r.Elapsed.TotalMilliseconds:0}ms");
+        }
+        await Case("hello (first run downloads Python)", "n = int(input())\nprint('py', n * 2, f'{n:03d}')", "21", r => r.Ok && r.Stdout.Trim() == "py 42 021");
+        await Case("endless loop times out", "while True:\n    pass", "", r => !r.Ok && Runners.RunnerUtil.IsTimeout(r.Error, TimeSpan.FromSeconds(2)));
+        await Case("works again after a timeout", "print(sum(range(10)))", "", r => r.Ok && r.Stdout.Trim() == "45");
+        await Case("syntax error", "print('a'\n", "", r => !r.Ok && r.Error.Contains("1"));
+        await Case("input past the end", "input()\ninput()", "x", r => !r.Ok && r.Error.Contains("EOFError"));
+        await Case("runtime error line", "a = 1\nb = 0\nprint(a / b)", "", r => !r.Ok && r.Error.Contains("3") && r.Error.Contains("ZeroDivisionError"));
+        await Case("too much output", "while True:\n    print('x' * 1000)", "", r => !r.Ok && r.Error == Runners.RunnerUtil.OutputLimitMessage);
+        await Case("deep recursion", "def f(n):\n    return 0 if n == 0 else 1 + f(n - 1)\nprint(f(900))", "", r => r.Ok && r.Stdout.Trim() == "900");
+        Log($"python cases done in {sw.Elapsed.TotalSeconds:0}s");
     }
 
     static string First(List<TestResult> r)

@@ -8,7 +8,7 @@
 
 Unzip anywhere and run `EasyCreator.exe`. No installation, no .NET needed.
 
-**🌐 Or use it in the browser, on a computer or a phone:** [tarl3s.github.io/EasyCreator](https://tarl3s.github.io/EasyCreator/) — lessons, quizzes and the exercise generator, with JavaScript and C running in the page. Python, C#, the Arduino simulator and the labs are coming to the web version; for now they need the Windows app.
+**🌐 Or use it in the browser, on a computer or a phone:** [tarl3s.github.io/EasyCreator](https://tarl3s.github.io/EasyCreator/) — lessons, quizzes and the exercise generator, with Python, JavaScript and C running in the page (Python is downloaded the first time you run it, about 10 MB). C#, the Arduino simulator and the labs are coming to the web version; for now they need the Windows app.
 
 ## What's inside
 
