@@ -91,7 +91,7 @@ public static class ExtraPages
             {
                 form.Children.Clear();
                 TextBox? name = mode == "up" ? Box(L.T("Nome de usuário")) : null;
-                TextBox? email = mode != "reset" ? Box(L.T("E-mail")) : null;
+                TextBox? email = mode == "reset" ? null : Box(mode == "up" ? L.T("E-mail") : L.T("E-mail ou nome de usuário"));
                 if (mode == "reset") form.Children.Add(Ui.Label(L.T("Abra o e-mail que enviamos e copie o código (ou o link inteiro) aqui."), 13, Ui.TextDim));
                 TextBox? code = mode == "reset" ? Box(L.T("Código de recuperação")) : null;
                 PasswordBox? pass = mode != "forgot" ? Pass(mode == "reset" ? L.T("Nova senha") : L.T("Senha")) : null;

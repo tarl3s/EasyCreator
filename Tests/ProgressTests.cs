@@ -41,6 +41,11 @@ public static class ProgressTests
         Check("Firebase error in plain words", Account.Friendly("EMAIL_EXISTS") != "EMAIL_EXISTS" && !Account.Friendly("EMAIL_EXISTS").Contains("EMAIL"));
         Check("unknown Firebase error still readable", Account.Friendly("WHATEVER : x").Contains("WHATEVER"));
 
+        Check("user names: valid ones", Account.ValidName("Ana_01") && Account.ValidName("jo.ao-x"));
+        Check("user names: spaces, slash, @ and too short are refused",
+            !Account.ValidName("a b") && !Account.ValidName("a/b") && !Account.ValidName("a@b") && !Account.ValidName("a"));
+        Check("user names ignore case", Account.NameKey(" Ana ") == Account.NameKey("ana"));
+
         // Reviews: every track whose lessons are all done must give a full review that grades its own answers.
         var saved = Progress.Current.Done.ToList();
         foreach (var t in ContentStore.Tracks)

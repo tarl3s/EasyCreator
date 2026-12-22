@@ -241,7 +241,6 @@
   "Muitas tentativas. Espere alguns minutos e tente de novo.": "Too many attempts. Wait a few minutes and try again.",
   "O código de recuperação é inválido ou expirou. Peça outro.": "The recovery code is invalid or expired. Ask for another one.",
   "Não deu certo ({0}). Tente de novo.": "That didn't work ({0}). Try again.",
-  "Escolha um nome de usuário com pelo menos 2 letras.": "Pick a user name with at least 2 letters.",
   "dias seguidos": "days in a row",
   "melhor sequência": "best streak",
   "conquistas": "achievements",
@@ -282,5 +281,9 @@
   "Pronto, você entrou. Progresso sincronizado.": "Done, you're in. Progress synced.",
   "Fazer uma revisão": "Take a review",
   "{0} dias seguidos": "{0} days in a row",
-  "{0} de {1} conquistas": "{0} of {1} achievements"
+  "{0} de {1} conquistas": "{0} of {1} achievements",
+  "O nome de usuário precisa ter de 2 a 30 letras, números, _ . ou -, sem espaços.": "The user name needs 2 to 30 letters, digits, _ . or -, no spaces.",
+  "Esse nome de usuário já está em uso. Escolha outro.": "This user name is taken. Pick another one.",
+  "Não existe conta com esse nome de usuário.": "There is no account with this user name.",
+  "E-mail ou nome de usuário": "E-mail or user name"
 }

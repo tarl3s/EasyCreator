@@ -241,7 +241,6 @@
   "Muitas tentativas. Espere alguns minutos e tente de novo.": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
   "O código de recuperação é inválido ou expirou. Peça outro.": "El código de recuperación no es válido o caducó. Pide otro.",
   "Não deu certo ({0}). Tente de novo.": "No funcionó ({0}). Inténtalo de nuevo.",
-  "Escolha um nome de usuário com pelo menos 2 letras.": "Elige un nombre de usuario con al menos 2 letras.",
   "dias seguidos": "días seguidos",
   "melhor sequência": "mejor racha",
   "conquistas": "logros",
@@ -282,5 +281,9 @@
   "Pronto, você entrou. Progresso sincronizado.": "Listo, entraste. Progreso sincronizado.",
   "Fazer uma revisão": "Hacer un repaso",
   "{0} dias seguidos": "{0} días seguidos",
-  "{0} de {1} conquistas": "{0} de {1} logros"
+  "{0} de {1} conquistas": "{0} de {1} logros",
+  "O nome de usuário precisa ter de 2 a 30 letras, números, _ . ou -, sem espaços.": "El nombre de usuario necesita de 2 a 30 letras, números, _ . o -, sin espacios.",
+  "Esse nome de usuário já está em uso. Escolha outro.": "Ese nombre de usuario ya está en uso. Elige otro.",
+  "Não existe conta com esse nome de usuário.": "No existe una cuenta con ese nombre de usuario.",
+  "E-mail ou nome de usuário": "Correo o nombre de usuario"
 }

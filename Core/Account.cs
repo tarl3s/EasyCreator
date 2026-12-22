@@ -94,30 +94,69 @@ public sealed class Account
         _idExpires = DateTime.UtcNow.AddMinutes(50),
     };
 
+    static string Db => $"https://firestore.googleapis.com/v1/projects/{ProjectId}/databases/(default)/documents";
+    /// <summary>User names are unique ignoring case; usernames/&lt;key&gt; holds the e-mail so people can sign in with either.</summary>
+    public static string NameKey(string name) => name.Trim().ToLowerInvariant();
+    public static bool ValidName(string name) =>
+        name.Trim().Length is >= 2 and <= 30 && name.Trim().All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-');
+
+    /// <summary>The e-mail of a user name, or null when no one has it. Throws on network failure.</summary>
+    static async Task<string?> EmailFor(string name)
+    {
+        HttpResponseMessage res;
+        try { res = await Http.GetAsync($"{Db}/usernames/{Uri.EscapeDataString(NameKey(name))}"); }
+        catch { throw new AccountException(L.T("Sem conexão com a internet. Tente de novo.")); }
+        if (!res.IsSuccessStatusCode) return null;
+        var doc = JsonNode.Parse(await res.Content.ReadAsStringAsync());
+        return doc?["fields"]?["email"]?["stringValue"]?.GetValue<string>();
+    }
+
+    /// <summary>Claims the user name for this account (only if free). Returns false if someone else has it.</summary>
+    async Task<bool> ClaimName()
+    {
+        if (!ValidName(Name)) return false;
+        var body = new { fields = new { email = new { stringValue = Email }, uid = new { stringValue = Uid }, name = new { stringValue = Name } } };
+        using var req = new HttpRequestMessage(HttpMethod.Patch, $"{Db}/usernames/{Uri.EscapeDataString(NameKey(Name))}?currentDocument.exists=false") { Content = JsonContent.Create(body) };
+        req.Headers.Authorization = new("Bearer", await Token());
+        try { return (await Http.SendAsync(req)).IsSuccessStatusCode; } catch { return false; }
+    }
+
     public static async Task<Account> SignUp(string name, string email, string password)
     {
         name = name.Trim();
-        if (name.Length < 2) throw new AccountException(L.T("Escolha um nome de usuário com pelo menos 2 letras."));
+        if (!ValidName(name)) throw new AccountException(L.T("O nome de usuário precisa ter de 2 a 30 letras, números, _ . ou -, sem espaços."));
+        if (await EmailFor(name) != null) throw new AccountException(L.T("Esse nome de usuário já está em uso. Escolha outro."));
         var r = await Post(AuthUrl("signUp"), new { email = email.Trim(), password, returnSecureToken = true });
         var a = FromAuth(r, name);
         try { await Post(AuthUrl("update"), new { idToken = a._idToken, displayName = name, returnSecureToken = false }); } catch { }
+        await a.ClaimName();
         Store(a);
         await a.Sync();
         return a;
     }
 
-    public static async Task<Account> SignIn(string email, string password)
+    /// <summary>Signs in with the e-mail or the user name.</summary>
+    public static async Task<Account> SignIn(string login, string password)
     {
-        var r = await Post(AuthUrl("signInWithPassword"), new { email = email.Trim(), password, returnSecureToken = true });
+        var email = login.Trim();
+        if (!email.Contains('@'))
+            email = await EmailFor(email) ?? throw new AccountException(L.T("Não existe conta com esse nome de usuário."));
+        var r = await Post(AuthUrl("signInWithPassword"), new { email, password, returnSecureToken = true });
         var a = FromAuth(r, "");
         Store(a);
+        if (a.Name.Length > 0) await a.ClaimName(); // accounts made before user-name sign in
         await a.Sync();
         return a;
     }
 
     /// <summary>Sends the recovery e-mail. It contains a code (the oobCode in the link) the student pastes back here.</summary>
-    public static async Task SendRecovery(string email) =>
-        await Post(AuthUrl("sendOobCode"), new { requestType = "PASSWORD_RESET", email = email.Trim() });
+    public static async Task SendRecovery(string login)
+    {
+        var email = login.Trim();
+        if (!email.Contains('@'))
+            email = await EmailFor(email) ?? throw new AccountException(L.T("Não existe conta com esse nome de usuário."));
+        await Post(AuthUrl("sendOobCode"), new { requestType = "PASSWORD_RESET", email });
+    }
 
     /// <summary>Sets a new password with the code from the recovery e-mail (the whole link also works).</summary>
     public static async Task ResetPassword(string code, string newPassword)

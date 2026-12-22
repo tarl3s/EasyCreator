@@ -35,7 +35,14 @@ else
         }
         @if (_mode != "reset")
         {
-            <input type="email" placeholder="@L.T("E-mail")" @bind="_email" autocomplete="email" />
+            @if (_mode == "up")
+            {
+                <input type="email" placeholder="@L.T("E-mail")" @bind="_email" autocomplete="email" />
+            }
+            else
+            {
+                <input placeholder="@L.T("E-mail ou nome de usuário")" @bind="_email" autocomplete="username" autocapitalize="none" />
+            }
         }
         @if (_mode == "reset")
         {
