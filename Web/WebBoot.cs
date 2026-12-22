@@ -10,6 +10,7 @@ namespace EasyCreator.Web;
 public static class WebBoot
 {
     const string ProgressKey = "easycreator-progress";
+    const string AccountKey = "easycreator-account";
 
     public static void Start(IJSInProcessRuntime js, LazyAssemblyLoader loader)
     {
@@ -34,6 +35,19 @@ public static class WebBoot
         {
             try { js.InvokeVoid("localStorage.setItem", ProgressKey, File.ReadAllText(Progress.FilePath)); } catch { }
         };
+        var acc = js.Invoke<string?>("localStorage.getItem", AccountKey);
+        if (!string.IsNullOrEmpty(acc)) File.WriteAllText(Account.FilePath, acc);
+        Account.Changed += () =>
+        {
+            try
+            {
+                if (File.Exists(Account.FilePath)) js.InvokeVoid("localStorage.setItem", AccountKey, File.ReadAllText(Account.FilePath));
+                else js.InvokeVoid("localStorage.removeItem", AccountKey);
+            }
+            catch { }
+        };
+        Progress.Saved += Account.PushSoon;
+        if (Account.Current != null && Account.Configured) _ = Account.Current.Sync();
         Python = new PyodideRunner(js);
         CSharp = new CSharpLoader(loader);
         L.Init();

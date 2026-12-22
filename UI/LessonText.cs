@@ -92,8 +92,9 @@ public static class LessonText
     /// <summary>Marks the lesson done, saves, and offers the next lesson inside <paramref name="into"/>.</summary>
     public static void Finished(MainWindow w, Track track, int index, Panel into)
     {
-        Progress.Current.Done.Add(Progress.Key(track, track.Lessons[index]));
-        Progress.Current.Save();
+        var fresh = Progress.Current.Complete(Progress.Key(track, track.Lessons[index]));
+        foreach (var a in fresh)
+            into.Children.Add(Ui.Label(a.Icon + " " + L.F("Conquista desbloqueada: {0}", L.T(a.Title)), 15, Ui.Accent, true));
         var p = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         if (index + 1 < track.Lessons.Count)
         {

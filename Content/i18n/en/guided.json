@@ -1,0 +1,122 @@
+{
+  "title": "Guided projects",
+  "description": "Build bigger programs step by step (a shopping list, an ATM and tic-tac-toe) and learn the method of splitting a big project into small parts and working on one at a time.",
+  "lessons": {
+    "gp-00": {
+      "title": "The method: divide and conquer",
+      "theory": "# How to build a big project\n\nA big program is scary: \"make a tic-tac-toe game\" sounds like one huge thing. The secret of people who have been programming for years is simple: **nobody writes a big project all at once**. We **split it into small parts** and work on **one at a time**.\n\n## The method in 5 steps\n\n1. **Write the goal in one sentence.** E.g.: \"Two players play tic-tac-toe and the program says who won.\"\n2. **List the parts.** Ask: \"what is this made of?\" Drawing the board, reading a move, checking whether someone won, switching players.\n3. **Start with the simplest part you can test.** Showing a ready-made board, for example.\n4. **Test before moving on.** Run it, check the output. If something breaks, you know the error is in the new part, which is small.\n5. **Add the next part** and repeat. Each step works on its own; the project grows without turning into a mess.\n\n## Why it works\n\n- Small part = few possible mistakes, easy to find.\n- You always have **something working**, even if incomplete. That keeps you motivated.\n- **Functions** help: each part becomes a function with a clear name (`vencedor(tab)`, `sacar(saldo, valor)`).\n\nIn the next lessons you will build **three projects** this way, step by step: a shopping list, an ATM and a tic-tac-toe game. Each step already starts with the code from the previous one.",
+      "questions": [
+        {
+          "prompt": "What is the first step to start a big project?",
+          "options": [
+            "Write all the code at once and test at the end",
+            "Write the goal in one sentence and list the parts",
+            "Start with the hardest part"
+          ],
+          "explanation": "Before programming, understand **what** you want to do (the goal) and **what it is made of** (the parts)."
+        },
+        {
+          "prompt": "Why test each part before moving on to the next one?",
+          "options": [
+            "Because if there is an error, it is in the new part, which is small and easy to review",
+            "Because Python requires it",
+            "No need to test, only at the end"
+          ],
+          "explanation": "If you test all the time, the error can only be in the piece you just wrote."
+        },
+        {
+          "prompt": "In tic-tac-toe, which of these is the simplest part to start with?",
+          "options": [
+            "An artificial intelligence that never loses",
+            "Showing a board on the screen",
+            "An online scoreboard"
+          ],
+          "explanation": "Showing the board is small, easy to test and serves as a base for everything else."
+        }
+      ]
+    },
+    "gp-01": {
+      "title": "Shopping list 1/3: commands",
+      "theory": "# Project: shopping list\n\n**Goal:** a program that receives commands and builds a shopping list.\n\n**Parts:** (1) read commands and store the items; (2) show the numbered list; (3) quantities and prices with a total.\n\nIn this step, only part 1. Each line is a command:\n\n- `add arroz` → puts `arroz` (\"rice\") on the list\n- `del arroz` → removes `arroz` (if it is not there, ignore it)\n\nUse a **list** and `linha.split()` to separate the command from the name:\n\n```python\nlinha = \"add arroz\".split()   # ['add', 'arroz']\n```",
+      "task": "The first line says how many commands come (`n`). Read the `n` commands and, at the end, show **only how many items** are left on the list.\n\nExample:\n\n```\n3\nadd arroz\nadd feijão\ndel arroz\n```\noutput: `1`",
+      "hints": [
+        "`linha[0]` is the command and `linha[1]` is the item name.",
+        "To remove only if it exists: `if linha[1] in itens: itens.remove(linha[1])`."
+      ]
+    },
+    "gp-02": {
+      "title": "Shopping list 2/3: showing the list",
+      "theory": "# Part 2: showing the list\n\nPart 1 already works and has been tested. Now, **only** the next part: instead of the number of items, show the numbered list.\n\n`enumerate(lista, 1)` gives the number and the item together, starting at 1:\n\n```python\nfor i, item in enumerate([\"a\", \"b\"], 1):\n    print(i, item)   # 1 a / 2 b\n```",
+      "task": "Same commands as the previous step. At the end, show each item as `1. arroz` (in the order they were added) and, last, `Total: N itens` (\"N items\").\n\nExample for `add arroz`, `add feijão`:\n\n```\n1. arroz\n2. feijão\nTotal: 2 itens\n```",
+      "hints": [
+        "Only replace the final `print(len(itens))`; reading the commands is already done.",
+        "Use an f-string: `print(f\"{i}. {item}\")`."
+      ]
+    },
+    "gp-03": {
+      "title": "Shopping list 3/3: prices and total",
+      "theory": "# Part 3: quantity and price\n\nNow each item has a **quantity** and a **price**: `add arroz 2 5.50`. A simple list is not enough: use a **dictionary** of name → `[quantity, price]`.\n\n```python\nitens = {}\nitens[\"arroz\"] = [2, 5.5]\n```\n\nIf the same item is added again, **add up the quantity** (the price stays the first one). Dictionaries keep insertion order, so the list stays in the right order.\n\nTo show money with 2 decimal places: `f\"{valor:.2f}\"`.",
+      "task": "Commands: `add nome qtd preço` (name, quantity, price) and `del nome` (deletes the whole item; ignore it if it does not exist). At the end, show each item as `1. arroz x2 = 11.00` (subtotal = quantity × price) and, last, `Total: 11.00`.",
+      "hints": [
+        "`nome, qtd, preco = linha[1], int(linha[2]), float(linha[3])`",
+        "To add up the quantity: `itens[nome][0] += qtd`.",
+        "`itens.pop(nome, None)` deletes without an error if it does not exist."
+      ]
+    },
+    "gp-04": {
+      "title": "ATM 1/3: deposits and withdrawals",
+      "theory": "# Project: ATM\n\n**Goal:** simulate a bank account.\n\n**Parts:** (1) deposit and withdraw; (2) statement; (3) hand out the withdrawal in bills.\n\nEach operation becomes a small **function**, easy to test:\n\n```python\ndef depositar(saldo, valor):\n    return saldo + valor\n```\n\nA withdrawal larger than the balance cannot happen: show `Saldo insuficiente` (\"insufficient balance\") and leave the balance unchanged.",
+      "task": "The first line has `n`. Each of the `n` lines has `D valor` (deposit) or `S valor` (withdrawal, \"saque\"). The balance starts at 0. For each impossible withdrawal, show `Saldo insuficiente`. At the end, show `Saldo: X` (\"Balance: X\").",
+      "hints": [
+        "In `sacar`: `if valor > saldo: print(\"Saldo insuficiente\"); return saldo`.",
+        "In the loop: `if op == \"D\": saldo = depositar(saldo, valor)`."
+      ]
+    },
+    "gp-05": {
+      "title": "ATM 2/3: statement",
+      "theory": "# Part 2: statement\n\nThe functions from part 1 stay the same (that is the advantage of having separate parts!). Now store each operation **that succeeded** in a list `extrato` (\"statement\") and show everything at the end.\n\nHow do you know whether the withdrawal succeeded? Compare the balance before and after.",
+      "task": "Same input. First (while reading) keep showing `Saldo insuficiente` when that is the case. At the end, show the statement, one line per operation done: `+100` for a deposit, `-30` for a withdrawal. Last, `Saldo: X`.",
+      "hints": [
+        "Create `extrato = []` before the loop.",
+        "In the withdrawal: `novo = sacar(saldo, valor)`; if `novo != saldo`, record `-valor`."
+      ]
+    },
+    "gp-06": {
+      "title": "ATM 3/3: bills for the withdrawal",
+      "theory": "# Part 3: in which bills?\n\nAn ATM has to hand out the money in bills. With bills of 100, 50, 20, 10 and 5, the **greedy** idea works: use as many as possible of the largest bill, then of the next one, and so on.\n\n```python\nqtd = valor // nota   # how many bills fit\nvalor -= qtd * nota   # what is left\n```\n\nThis part is **independent**: write and test the function on its own, before thinking about joining it with the rest. (Here the new program is just it.)",
+      "task": "Read an integer amount and show the bills used, from largest to smallest, in the format `1x100 1x20 1x5`. If there is a remainder that no bill covers (e.g.: 3 or 12), show `Valor impossível` (\"impossible amount\").",
+      "hints": [
+        "`qtd = valor // nota`; if `qtd > 0`, add `f\"{qtd}x{nota}\"`.",
+        "After the loop, `valor` is the remainder. If it is not 0, it is impossible."
+      ]
+    },
+    "gp-07": {
+      "title": "Tic-tac-toe 1/3: drawing the board",
+      "theory": "# Project: tic-tac-toe\n\n**Goal:** two players play and the program says who won.\n\n**Parts:** (1) draw the board; (2) find out whether someone won; (3) play the whole match from the moves.\n\nPart 1, the simplest: the board comes ready, 3 lines with `X`, `O` or `.` (empty), and you draw it nicely.\n\n`\" | \".join(\"XO.\")` gives `X | O | .`.",
+      "task": "Read 3 lines (e.g.: `XO.`) and draw:\n\n```\nX | O | .\n---+---+---\n. | X | .\n---+---+---\nO | . | X\n```\n\nThe `---+---+---` separators only appear between the lines.",
+      "hints": [
+        "`print(\" | \".join(linha))`",
+        "Use `enumerate` to know whether it is the last line: `if i < 2:`."
+      ]
+    },
+    "gp-08": {
+      "title": "Tic-tac-toe 2/3: who won?",
+      "theory": "# Part 2: checking the winner\n\nNow, only the winning logic, in a **function** `vencedor(tab)` that returns `\"X\"`, `\"O\"` or `\"\"`.\n\nThere are 8 ways to win: 3 rows, 3 columns and 2 diagonals. Build a list with the 8 \"triples\" as text and see whether any is `\"XXX\"` or `\"OOO\"`:\n\n```python\ncoluna0 = tab[0][0] + tab[1][0] + tab[2][0]\n```",
+      "task": "Read the board (3 lines). Show `Venceu: X` (or O) (\"Won: X\") if someone won; otherwise, `Em andamento` (\"in progress\") if there is still a `.`; otherwise `Empate` (\"draw\").",
+      "hints": [
+        "In a `for i in range(3)` loop: add `tab[i]` and `tab[0][i] + tab[1][i] + tab[2][i]`.",
+        "Diagonals: `tab[0][0]+tab[1][1]+tab[2][2]` and `tab[0][2]+tab[1][1]+tab[2][0]`."
+      ]
+    },
+    "gp-09": {
+      "title": "Tic-tac-toe 3/3: the whole match",
+      "theory": "# Part 3: putting it all together\n\nYou already have the tested pieces: drawing and checking the winner. Now the final part only **joins** the pieces with the game rules:\n\n- the board starts empty; **X** plays first and the players alternate;\n- a move is `linha coluna` (row column, from 0 to 2);\n- playing on an occupied square is invalid: warn and **the same player** plays again;\n- when someone wins (or it is a draw), the following moves are ignored.\n\nTo change a square, the board has to be a list of lists: `tab[lin][col] = \"X\"`.\n\nThere you go: a project that looked big became three small parts. Use this method in your own projects!",
+      "task": "The first line has `n` moves; each one is `lin col`. For each move on an occupied square (before the end), show `Jogada inválida: lin col` (\"Invalid move\"). At the end, show the board as 3 lines of text (e.g.: `XO.`) and then `Venceu: X`, `Venceu: O`, `Empate` or `Em andamento`.",
+      "hints": [
+        "Store the result in a variable `fim` (\"end\", starts as `\"\"`); if it already has a value, ignore the move with `continue`.",
+        "Switching players: `jogador = \"O\" if jogador == \"X\" else \"X\"` (only after a valid move).",
+        "Draw: no square with `.` and nobody won."
+      ]
+    }
+  }
+}

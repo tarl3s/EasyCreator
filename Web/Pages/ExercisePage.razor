@@ -134,6 +134,7 @@
     {
         if (_ex?.Question is not { } q) return;
         _feedback = _answer.Trim().Length == 0 ? Feedback.Empty : q.IsCorrect(_answer) ? Feedback.Right : Feedback.Wrong;
+        if (_feedback == Feedback.Right) Progress.Current.Touch();
     }
 
     static string RightAnswer(Question q) =>
@@ -149,7 +150,11 @@
         _busy = true; _results = null;
         StateHasChanged();
         await Task.Delay(30);
-        try { _results = await Grader.GradeAsync(_runner, new Lesson { Tests = _ex.Tests }, code, CancellationToken.None); }
+        try
+        {
+            _results = await Grader.GradeAsync(_runner, new Lesson { Tests = _ex.Tests }, code, CancellationToken.None);
+            if (Grader.AllPassed(_results)) Progress.Current.Touch();
+        }
         finally { _busy = false; }
     }
 

@@ -1,0 +1,122 @@
+{
+  "title": "Proyectos guiados",
+  "description": "Construye programas más grandes paso a paso (una lista de compras, un cajero automático y el juego del tres en raya) y aprende el método de dividir un proyecto grande en partes pequeñas y trabajar en una a la vez.",
+  "lessons": {
+    "gp-00": {
+      "title": "El método: divide y vencerás",
+      "theory": "# Cómo crear un proyecto grande\n\nUn programa grande asusta: \"hacer un tres en raya\" parece una sola cosa, enorme. El secreto de quien programa desde hace años es simple: **nadie escribe un proyecto grande de una sola vez**. Lo **dividimos en partes pequeñas** y trabajamos en **una a la vez**.\n\n## El método en 5 pasos\n\n1. **Escribe el objetivo en una frase.** Ej.: \"Dos jugadores juegan al tres en raya y el programa dice quién ganó.\"\n2. **Lista las partes.** Pregunta: \"¿de qué está hecho esto?\" Dibujar el tablero, leer una jugada, ver si alguien ganó, alternar jugadores.\n3. **Empieza por la parte más simple que se pueda probar.** Mostrar un tablero ya hecho, por ejemplo.\n4. **Prueba antes de seguir.** Ejecútalo, revisa la salida. Si algo se rompe, sabes que el error está en la parte nueva, que es pequeña.\n5. **Agrega la siguiente parte** y repite. Cada etapa funciona sola; el proyecto crece sin volverse un desorden.\n\n## Por qué funciona\n\n- Parte pequeña = pocos errores posibles, fáciles de encontrar.\n- Siempre tienes **algo funcionando**, aunque esté incompleto. Eso motiva.\n- Las **funciones** ayudan: cada parte se vuelve una función con un nombre claro (`vencedor(tab)`, `sacar(saldo, valor)`).\n\nEn las próximas lecciones vas a construir **tres proyectos** así, etapa por etapa: una lista de compras, un cajero automático y un tres en raya. Cada etapa ya empieza con el código de la anterior.",
+      "questions": [
+        {
+          "prompt": "¿Cuál es el primer paso para empezar un proyecto grande?",
+          "options": [
+            "Escribir todo el código de una vez y probar al final",
+            "Escribir el objetivo en una frase y listar las partes",
+            "Empezar por la parte más difícil"
+          ],
+          "explanation": "Antes de programar, entiende **qué** quieres hacer (el objetivo) y **de qué** está hecho (las partes)."
+        },
+        {
+          "prompt": "¿Por qué probar cada parte antes de pasar a la siguiente?",
+          "options": [
+            "Porque si hay un error, está en la parte nueva, que es pequeña y fácil de revisar",
+            "Porque Python lo exige",
+            "No hace falta probar, solo al final"
+          ],
+          "explanation": "Si pruebas siempre, el error solo puede estar en el pedazo que acabas de escribir."
+        },
+        {
+          "prompt": "En un tres en raya, ¿cuál de estas es la parte más simple para empezar?",
+          "options": [
+            "Una inteligencia artificial que nunca pierde",
+            "Mostrar un tablero en la pantalla",
+            "Un marcador en línea"
+          ],
+          "explanation": "Mostrar el tablero es pequeño, fácil de probar y sirve de base para todo lo demás."
+        }
+      ]
+    },
+    "gp-01": {
+      "title": "Lista de compras 1/3: comandos",
+      "theory": "# Proyecto: lista de compras\n\n**Objetivo:** un programa que recibe comandos y arma una lista de compras.\n\n**Partes:** (1) leer comandos y guardar los ítems; (2) mostrar la lista numerada; (3) cantidades y precios con total.\n\nEn esta etapa, solo la parte 1. Cada línea es un comando:\n\n- `add arroz` → pone `arroz` en la lista\n- `del arroz` → quita `arroz` (si no está, se ignora)\n\nUsa una **lista** y `linha.split()` para separar el comando del nombre:\n\n```python\nlinha = \"add arroz\".split()   # ['add', 'arroz']\n```",
+      "task": "La primera línea dice cuántos comandos vienen (`n`). Lee los `n` comandos y, al final, muestra **solo cuántos ítems** quedaron en la lista.\n\nEjemplo:\n\n```\n3\nadd arroz\nadd feijão\ndel arroz\n```\nsalida: `1`",
+      "hints": [
+        "`linha[0]` es el comando y `linha[1]` es el nombre del ítem.",
+        "Para quitar solo si existe: `if linha[1] in itens: itens.remove(linha[1])`."
+      ]
+    },
+    "gp-02": {
+      "title": "Lista de compras 2/3: mostrar la lista",
+      "theory": "# Parte 2: mostrar la lista\n\nLa parte 1 ya funciona y fue probada. Ahora, **solo** la siguiente parte: en vez del número de ítems, muestra la lista numerada.\n\n`enumerate(lista, 1)` da el número y el ítem juntos, empezando en 1:\n\n```python\nfor i, item in enumerate([\"a\", \"b\"], 1):\n    print(i, item)   # 1 a / 2 b\n```",
+      "task": "Los mismos comandos de la etapa anterior. Al final, muestra cada ítem como `1. arroz` (en el orden en que se agregaron) y, por último, `Total: N itens` (\"N ítems\").\n\nEjemplo para `add arroz`, `add feijão`:\n\n```\n1. arroz\n2. feijão\nTotal: 2 itens\n```",
+      "hints": [
+        "Solo cambia el `print(len(itens))` del final; la lectura de los comandos ya está lista.",
+        "Usa una f-string: `print(f\"{i}. {item}\")`."
+      ]
+    },
+    "gp-03": {
+      "title": "Lista de compras 3/3: precios y total",
+      "theory": "# Parte 3: cantidad y precio\n\nAhora cada ítem tiene **cantidad** y **precio**: `add arroz 2 5.50`. Una lista simple no alcanza: usa un **diccionario** de nombre → `[cantidad, precio]`.\n\n```python\nitens = {}\nitens[\"arroz\"] = [2, 5.5]\n```\n\nSi el mismo ítem se agrega otra vez, **suma la cantidad** (el precio queda el primero). Los diccionarios guardan el orden de inserción, así que la lista sigue en el orden correcto.\n\nPara mostrar dinero con 2 decimales: `f\"{valor:.2f}\"`.",
+      "task": "Comandos: `add nome qtd preço` (nombre, cantidad, precio) y `del nome` (borra todo el ítem; ignóralo si no existe). Al final, muestra cada ítem como `1. arroz x2 = 11.00` (subtotal = cantidad × precio) y, por último, `Total: 11.00`.",
+      "hints": [
+        "`nome, qtd, preco = linha[1], int(linha[2]), float(linha[3])`",
+        "Para sumar la cantidad: `itens[nome][0] += qtd`.",
+        "`itens.pop(nome, None)` borra sin dar error si no existe."
+      ]
+    },
+    "gp-04": {
+      "title": "Cajero automático 1/3: depósitos y retiros",
+      "theory": "# Proyecto: cajero automático\n\n**Objetivo:** simular una cuenta bancaria.\n\n**Partes:** (1) depositar y retirar; (2) extracto; (3) entregar el retiro en billetes.\n\nCada operación se vuelve una **función** pequeña, fácil de probar:\n\n```python\ndef depositar(saldo, valor):\n    return saldo + valor\n```\n\nUn retiro mayor que el saldo no puede ocurrir: muestra `Saldo insuficiente` (\"saldo insuficiente\") y deja el saldo igual.",
+      "task": "La primera línea tiene `n`. Cada una de las `n` líneas tiene `D valor` (depósito) o `S valor` (retiro, \"saque\"). El saldo empieza en 0. Por cada retiro imposible, muestra `Saldo insuficiente`. Al final, muestra `Saldo: X`.",
+      "hints": [
+        "En `sacar`: `if valor > saldo: print(\"Saldo insuficiente\"); return saldo`.",
+        "En el bucle: `if op == \"D\": saldo = depositar(saldo, valor)`."
+      ]
+    },
+    "gp-05": {
+      "title": "Cajero automático 2/3: extracto",
+      "theory": "# Parte 2: extracto\n\nLas funciones de la parte 1 siguen iguales (¡esa es la ventaja de tener partes separadas!). Ahora guarda cada operación **que salió bien** en una lista `extrato` (\"extracto\") y muestra todo al final.\n\n¿Cómo saber si el retiro salió bien? Compara el saldo antes y después.",
+      "task": "La misma entrada. Primero (durante la lectura) sigue mostrando `Saldo insuficiente` cuando sea el caso. Al final, muestra el extracto, una línea por operación hecha: `+100` para un depósito, `-30` para un retiro. Por último, `Saldo: X`.",
+      "hints": [
+        "Crea `extrato = []` antes del bucle.",
+        "En el retiro: `novo = sacar(saldo, valor)`; si `novo != saldo`, registra `-valor`."
+      ]
+    },
+    "gp-06": {
+      "title": "Cajero automático 3/3: billetes del retiro",
+      "theory": "# Parte 3: ¿en qué billetes?\n\nUn cajero tiene que entregar el dinero en billetes. Con billetes de 100, 50, 20, 10 y 5, la idea **voraz** (greedy) funciona: usa el máximo posible del billete más grande, luego del siguiente, y así sucesivamente.\n\n```python\nqtd = valor // nota   # cuántos billetes caben\nvalor -= qtd * nota   # lo que sobra\n```\n\nEsta parte es **independiente**: escribe y prueba la función sola, antes de pensar en juntarla con el resto. (Aquí el programa nuevo es solo ella.)",
+      "task": "Lee un valor entero y muestra los billetes usados, del mayor al menor, en el formato `1x100 1x20 1x5`. Si sobra un resto que ningún billete cubre (ej.: 3 o 12), muestra `Valor impossível` (\"valor imposible\").",
+      "hints": [
+        "`qtd = valor // nota`; si `qtd > 0`, agrega `f\"{qtd}x{nota}\"`.",
+        "Después del bucle, `valor` es el resto. Si no es 0, es imposible."
+      ]
+    },
+    "gp-07": {
+      "title": "Tres en raya 1/3: dibujar el tablero",
+      "theory": "# Proyecto: tres en raya\n\n**Objetivo:** dos jugadores juegan y el programa dice quién ganó.\n\n**Partes:** (1) dibujar el tablero; (2) descubrir si alguien ganó; (3) jugar la partida entera a partir de las jugadas.\n\nParte 1, la más simple: el tablero viene listo, 3 líneas con `X`, `O` o `.` (vacío), y tú lo dibujas bonito.\n\n`\" | \".join(\"XO.\")` da `X | O | .`.",
+      "task": "Lee 3 líneas (ej.: `XO.`) y dibuja:\n\n```\nX | O | .\n---+---+---\n. | X | .\n---+---+---\nO | . | X\n```\n\nLos separadores `---+---+---` solo aparecen entre las líneas.",
+      "hints": [
+        "`print(\" | \".join(linha))`",
+        "Usa `enumerate` para saber si es la última línea: `if i < 2:`."
+      ]
+    },
+    "gp-08": {
+      "title": "Tres en raya 2/3: ¿quién ganó?",
+      "theory": "# Parte 2: verificar el ganador\n\nAhora, solo la lógica de victoria, en una **función** `vencedor(tab)` que devuelve `\"X\"`, `\"O\"` o `\"\"`.\n\nHay 8 formas de ganar: 3 filas, 3 columnas y 2 diagonales. Arma una lista con las 8 \"tríos\" como texto y mira si alguna es `\"XXX\"` o `\"OOO\"`:\n\n```python\ncoluna0 = tab[0][0] + tab[1][0] + tab[2][0]\n```",
+      "task": "Lee el tablero (3 líneas). Muestra `Venceu: X` (o O) (\"Ganó: X\") si alguien ganó; si no, `Em andamento` (\"en curso\") si todavía hay un `.`; si no, `Empate`.",
+      "hints": [
+        "En un bucle `for i in range(3)`: agrega `tab[i]` y `tab[0][i] + tab[1][i] + tab[2][i]`.",
+        "Diagonales: `tab[0][0]+tab[1][1]+tab[2][2]` y `tab[0][2]+tab[1][1]+tab[2][0]`."
+      ]
+    },
+    "gp-09": {
+      "title": "Tres en raya 3/3: la partida entera",
+      "theory": "# Parte 3: juntar todo\n\nYa tienes las piezas probadas: dibujar y verificar el ganador. Ahora la parte final solo **junta** las piezas con la regla del juego:\n\n- el tablero empieza vacío; **X** juega primero y los jugadores se alternan;\n- una jugada es `linha coluna` (fila columna, de 0 a 2);\n- jugar en una casilla ocupada es inválido: avisa y **el mismo jugador** juega de nuevo;\n- cuando alguien gana (o hay empate), las jugadas siguientes se ignoran.\n\nPara cambiar una casilla, el tablero tiene que ser una lista de listas: `tab[lin][col] = \"X\"`.\n\nListo: un proyecto que parecía grande se volvió tres partes pequeñas. ¡Usa este método en tus propios proyectos!",
+      "task": "La primera línea tiene `n` jugadas; cada una es `lin col`. Por cada jugada en una casilla ocupada (antes del final), muestra `Jogada inválida: lin col` (\"jugada inválida\"). Al final, muestra el tablero como 3 líneas de texto (ej.: `XO.`) y luego `Venceu: X`, `Venceu: O`, `Empate` o `Em andamento`.",
+      "hints": [
+        "Guarda el resultado en una variable `fim` (\"final\", empieza en `\"\"`); si ya tiene valor, ignora la jugada con `continue`.",
+        "Cambio de jugador: `jogador = \"O\" if jogador == \"X\" else \"X\"` (solo después de una jugada válida).",
+        "Empate: ninguna casilla con `.` y nadie ganó."
+      ]
+    }
+  }
+}

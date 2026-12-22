@@ -22,7 +22,7 @@ public static class ExerciseTests
         var lang0 = L.Lang;
         try
         {
-            foreach (var t in ContentStore.Tracks.Where(t => area == null || t.Area == area))
+            foreach (var t in ContentStore.Tracks.Where(t => (area == null || t.Area == area) && t.Id != "guided") /* guided projects build one program step by step: no random drills */)
             {
                 int before = fails;
                 foreach (var lesson in t.Lessons)

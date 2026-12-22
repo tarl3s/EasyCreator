@@ -190,6 +190,7 @@
     CodeBox? _editor;
     string _code = "", _stdin = "", _output = "";
     bool _outputBad, _busy, _checked, _showSolution, _finished;
+    List<Achievements.Info> _fresh = new();
     int _hints, _tab;
 
     string RightTabName => WebBoot.IsRobotics(Track) ? L.T("🤖 Simulador")
@@ -301,13 +302,13 @@
     {
         if (Sandbox) return;
         _finished = true;
-        Progress.Current.Done.Add(Key);
-        Progress.Current.Save();
+        _fresh = Progress.Current.Complete(Key);
     }
 
     RenderFragment Next => __builder =>
     {
         if (!_finished) return;
+        foreach (var a in _fresh) { <div class="medal-new">@a.Icon @L.F("Conquista desbloqueada: {0}", L.T(a.Title))</div> }
         <div class="row" style="margin-top:6px">
             @if (Index + 1 < Track.Lessons.Count)
             {

@@ -17,6 +17,14 @@
     </div>
 </div>
 
+<a class="card link" href="achievements" style="margin-bottom:16px;display:block">
+    <div class="row" style="justify-content:space-between">
+        <div><strong>🔥 @L.F("{0} dias seguidos", Achievements.Streak(Progress.Current))</strong>
+            <div class="small dim">@L.F("{0} de {1} conquistas", Progress.Current.Earned.Count, Achievements.All.Length)</div></div>
+        <div style="font-size:24px">@string.Concat(Achievements.All.Where(a => Progress.Current.Earned.Contains(a.Id)).Select(a => a.Icon).TakeLast(6))</div>
+    </div>
+</a>
+
 <div class="grid3">
     @foreach (var a in Areas.All)
     {

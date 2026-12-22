@@ -88,6 +88,11 @@ public static partial class TestEntry
         File.WriteAllText(Path.Combine(Path.GetTempPath(), "easycreator_i18n.log"), i18nLog.ToString());
         log.WriteLine($"Translations: {i18n} failures (see easycreator_i18n.log)");
         f += i18n;
+        var pgLog = new StringWriter();
+        int pg = ProgressTests.Run(pgLog);
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "easycreator_progress.log"), pgLog.ToString());
+        log.WriteLine($"Progress/medals/review: {pg} failures (see easycreator_progress.log)");
+        f += pg;
         var exLog = new StringWriter();
         int exf = ExerciseTests.Run(exLog);
         File.WriteAllText(Path.Combine(Path.GetTempPath(), "easycreator_exercises.log"), exLog.ToString());

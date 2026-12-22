@@ -87,14 +87,13 @@ public sealed class ExerciseView : Grid
         if (ex.IsCode) BuildCode(ex); else BuildAnswer(ex);
     }
 
-    void BuildAnswer(Exercise ex)
+    /// <summary>The answer controls for a question, added to <paramref name="p"/>; returns how to read the answer.</summary>
+    public static Func<string> QuestionInput(Question q, Panel p)
     {
-        var q = ex.Question!;
-        var p = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         Func<string> answer;
         if (q.Kind == "choice")
         {
-            var group = "ex" + GetHashCode();
+            var group = "q" + Guid.NewGuid().ToString("N");
             var radios = q.Options.Select((o, i) => new RadioButton
             {
                 Content = new TextBlock { Text = o, TextWrapping = TextWrapping.Wrap }, GroupName = group,
@@ -124,6 +123,14 @@ public sealed class ExerciseView : Grid
             p.Children.Add(row);
             answer = () => box.Text;
         }
+        return answer;
+    }
+
+    void BuildAnswer(Exercise ex)
+    {
+        var q = ex.Question!;
+        var p = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var answer = QuestionInput(q, p);
 
         var feedback = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
@@ -136,6 +143,7 @@ public sealed class ExerciseView : Grid
             feedback.Children.Clear();
             if (given.Trim().Length == 0) { feedback.Children.Add(Ui.Label(L.T("Responda primeiro."), 14, Ui.Bad)); return; }
             bool ok = q.IsCorrect(given);
+            if (ok) Progress.Current.Touch();
             feedback.Children.Add(Ui.Label(ok ? L.T("✓ Correto!") : L.T("✗ Ainda não. Tente de novo ou veja a solução."), 15, ok ? Ui.Good : Ui.Bad, true));
             if (ok) feedback.Children.Add(Markdown.Render(ex.Explanation));
         };
@@ -182,6 +190,7 @@ public sealed class ExerciseView : Grid
                 var r = await Grader.GradeAsync(runner, new Lesson { Tests = ex.Tests }, code.Text, _cts.Token);
                 results.Children.Clear();
                 bool all = Grader.AllPassed(r);
+                if (all) Progress.Current.Touch();
                 results.Children.Add(Ui.Label(all ? L.T("🎉 Tudo certo!") : L.F("{0} de {1} testes passaram", r.Count(t => t.Passed), r.Count), 16, all ? Ui.Good : Ui.Bad, true));
                 foreach (var t in r.Where(t => !t.Passed).Take(1))
                 {

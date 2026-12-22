@@ -10,6 +10,14 @@ public sealed class Progress
     public Dictionary<string, string> Code { get; set; } = new();
     public Dictionary<string, string> Runner { get; set; } = new(); // language id -> preferred runner display name
     public string Language { get; set; } = "";
+    /// <summary>Days (yyyy-MM-dd, local time) on which the student finished something: the streak.</summary>
+    public HashSet<string> Days { get; set; } = new();
+    /// <summary>Medal ids already earned (see <see cref="Achievements"/>).</summary>
+    public HashSet<string> Earned { get; set; } = new();
+    /// <summary>Small one-off facts, e.g. "review-perfect".</summary>
+    public HashSet<string> Flags { get; set; } = new();
+    /// <summary>When this file last changed (UTC ticks): the newer code wins when two devices are merged.</summary>
+    public long Updated { get; set; }
 
     static Progress? _current;
     public static string FilePath => Path.Combine(
@@ -36,12 +44,50 @@ public sealed class Progress
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            Updated = DateTime.UtcNow.Ticks;
             var tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(this));
             File.Move(tmp, FilePath, true);
             Saved?.Invoke();
         }
         catch { }
+    }
+
+    /// <summary>Marks a lesson done, counts today in the streak, saves, and returns medals earned just now.</summary>
+    public List<Achievements.Info> Complete(string key)
+    {
+        Done.Add(key);
+        return Touch();
+    }
+
+    /// <summary>Counts today as a study day, updates medals and saves.</summary>
+    public List<Achievements.Info> Touch()
+    {
+        Days.Add(Achievements.Today);
+        var fresh = Achievements.Update(this);
+        Save();
+        return fresh;
+    }
+
+    /// <summary>Joins another device's progress into this one: finished lessons, days and medals add up; for saved
+    /// code and settings the more recently updated side wins.</summary>
+    public void Merge(Progress other)
+    {
+        Done.UnionWith(other.Done);
+        Days.UnionWith(other.Days);
+        Earned.UnionWith(other.Earned);
+        Flags.UnionWith(other.Flags);
+        bool theirs = other.Updated > Updated;
+        foreach (var (k, v) in other.Code) if (theirs || !Code.ContainsKey(k)) Code[k] = v;
+        foreach (var (k, v) in other.Runner) if (theirs || !Runner.ContainsKey(k)) Runner[k] = v;
+        if (theirs && other.Language.Length > 0) Language = other.Language;
+        Updated = Math.Max(Updated, other.Updated);
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this);
+    public static Progress? FromJson(string json)
+    {
+        try { return JsonSerializer.Deserialize<Progress>(json); } catch { return null; }
     }
 
     public static string Key(Track t, Lesson l) => t.Id + "/" + l.Id;

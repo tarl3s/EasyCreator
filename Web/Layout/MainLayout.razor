@@ -4,6 +4,8 @@
 
 <header class="topbar">
     <a class="brand" href="./"><img src="icon-192.png" alt="" /> EasyCreator</a>
+    <a class="top-link" href="achievements" title="@L.T("Conquistas")">🔥 @Achievements.Streak(Progress.Current)</a>
+    <a class="top-link" href="account" title="@L.T("Conta")">👤 <span class="nm">@(Account.Current?.Name is { Length: > 0 } n ? n : L.T("Entrar"))</span></a>
     <label class="lang">
         <span aria-hidden="true">🌐</span>
         <select value="@L.Lang" @onchange="ChangeLanguage" aria-label="Language">
@@ -19,7 +21,14 @@
 </main>
 
 @code {
-    protected override void OnInitialized() => L.Changed += OnLanguage;
+    protected override void OnInitialized()
+    {
+        L.Changed += OnLanguage;
+        Progress.Saved += OnChange;
+        Account.Changed += OnChange;
+    }
+
+    void OnChange() => InvokeAsync(StateHasChanged);
 
     void ChangeLanguage(ChangeEventArgs e)
     {
@@ -32,5 +41,10 @@
         StateHasChanged();
     }
 
-    public void Dispose() => L.Changed -= OnLanguage;
+    public void Dispose()
+    {
+        L.Changed -= OnLanguage;
+        Progress.Saved -= OnChange;
+        Account.Changed -= OnChange;
+    }
 }

@@ -1,0 +1,32 @@
+@page "/achievements"
+
+<PageTitle>@L.T("Conquistas") · EasyCreator</PageTitle>
+
+<div class="head">
+    <a class="btn" href="./" style="margin-bottom:12px">@L.T("← Voltar")</a>
+    <h1>@L.T("Conquistas")</h1>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+    <div class="row" style="gap:24px">
+        <div><div class="streak-big">🔥 @Achievements.Streak(Progress.Current)</div><div class="dim">@L.T("dias seguidos")</div></div>
+        <div><div class="streak-big">⭐ @Achievements.BestStreak(Progress.Current)</div><div class="dim">@L.T("melhor sequência")</div></div>
+        <div><div class="streak-big">🏅 @Progress.Current.Earned.Count/@Achievements.All.Length</div><div class="dim">@L.T("conquistas")</div></div>
+    </div>
+    <div class="small dim" style="margin-top:8px">@L.T("Termine uma lição ou acerte um exercício por dia para manter a sequência.")</div>
+</div>
+
+<div class="medals">
+    @foreach (var a in Achievements.All)
+    {
+        bool on = Progress.Current.Earned.Contains(a.Id);
+        <div class="card medal @(on ? "" : "off")">
+            <div class="ico">@a.Icon</div>
+            <div><div class="t"><strong>@L.T(a.Title)</strong></div><div class="small dim">@L.T(a.Description)</div></div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Achievements.Update(Progress.Current);
+}

@@ -11,6 +11,10 @@
     <a class="btn" href="area/@_track.Area" style="margin-bottom:12px">@L.T("← Voltar")</a>
     <h1>@_track.Title</h1>
     <div class="sub">@_track.Description</div>
+    @if (Review.Available(_track))
+    {
+        <a class="btn accent" href="review/@_track.Id" style="margin-top:10px">🧠 @L.T("Fazer uma revisão")</a>
+    }
 </div>
 
 <div class="stack">

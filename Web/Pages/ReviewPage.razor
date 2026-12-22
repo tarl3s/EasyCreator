@@ -1,0 +1,75 @@
+@page "/review/{TrackId}"
+
+@if (_track == null) { <p class="bad">@L.T("Nenhuma trilha encontrada.")</p> return; }
+<PageTitle>@L.T("Revisão") · @_track.Title</PageTitle>
+
+<div class="head">
+    <a class="btn" href="track/@_track.Id" style="margin-bottom:12px">@L.T("← Voltar")</a>
+    <h1>🧠 @L.T("Revisão")</h1>
+    <div class="sub">@L.F("{0}: perguntas rápidas sobre as lições que você já fez.", _track.Title)</div>
+</div>
+
+@if (_items.Count == 0)
+{
+    <p class="dim">@L.T("Termine algumas lições desta trilha para liberar a revisão.")</p>
+    return;
+}
+<div class="stack">
+    @for (int i = 0; i < _items.Count; i++)
+    {
+        var k = i; var it = _items[k];
+        <div class="card">
+            <div class="small dim"><strong>@($"{k + 1}. {it.LessonTitle}")</strong></div>
+            <div class="md">@Md.Html(it.Prompt)</div>
+            @if (it.Code.Length > 0) { <div style="margin:6px 0"><CodeBox Text="@it.Code" Language="@_track.Language" ReadOnly="true" Short="true" /></div> }
+            <QuestionCard Q="it.Question" ShowPrompt="false" @bind-Answer="_answers[k]">
+                <Feedback>
+                    @if (_checked)
+                    {
+                        bool ok = it.Question.IsCorrect(_answers[k]);
+                        <div class="@(ok ? "good" : "bad")">@(ok ? L.T("✓ Correto!") : L.T("✗ Errado."))</div>
+                        @if (it.Explanation.Length > 0) { <div class="md small">@Md.Html(it.Explanation)</div> }
+                    }
+                </Feedback>
+            </QuestionCard>
+        </div>
+    }
+</div>
+<div class="row" style="margin-top:12px">
+    @if (!_checked)
+    {
+        <button class="btn accent" @onclick="Check">@L.T("Conferir respostas")</button>
+    }
+    else
+    {
+        <strong>@L.F("Você acertou {0} de {1}.", _right, _items.Count)</strong>
+        <button class="btn accent" @onclick="New">@L.T("Nova revisão")</button>
+    }
+</div>
+@foreach (var a in _fresh) { <div class="medal-new">@a.Icon @L.F("Conquista desbloqueada: {0}", L.T(a.Title))</div> }
+
+@code {
+    [Parameter] public string TrackId { get; set; } = "";
+    Track? _track;
+    List<Review.Item> _items = new();
+    string[] _answers = Array.Empty<string>();
+    bool _checked; int _right;
+    List<Achievements.Info> _fresh = new();
+
+    protected override void OnParametersSet() { _track = ContentStore.Find(TrackId); New(); }
+
+    void New()
+    {
+        _items = _track == null ? new() : Review.Make(_track);
+        _answers = _items.Select(_ => "").ToArray();
+        _checked = false; _fresh = new();
+    }
+
+    void Check()
+    {
+        _checked = true;
+        _right = _items.Where((it, i) => it.Question.IsCorrect(_answers[i])).Count();
+        if (_right == _items.Count) Progress.Current.Flags.Add("review-perfect");
+        _fresh = Progress.Current.Touch();
+    }
+}

@@ -1,0 +1,93 @@
+@page "/account"
+
+<PageTitle>@L.T("Conta") · EasyCreator</PageTitle>
+
+<div class="head">
+    <a class="btn" href="./" style="margin-bottom:12px">@L.T("← Voltar")</a>
+    <h1>@L.T("Conta")</h1>
+    <div class="sub">@L.T("Opcional: com uma conta, seu progresso fica igual em todos os seus aparelhos.")</div>
+</div>
+
+<div class="card">
+@if (!Account.Configured)
+{
+    <p class="dim">@L.T("As contas ainda não estão disponíveis. Seu progresso fica salvo neste aparelho.")</p>
+}
+else if (Account.Current is { } acc)
+{
+    <p>@L.F("Conectado como {0} ({1}).", acc.Name, acc.Email)</p>
+    <div class="row">
+        <button class="btn accent" disabled="@_busy" @onclick="SyncNow">@L.T("Sincronizar agora")</button>
+        <button class="btn" @onclick="Out">@L.T("Sair")</button>
+    </div>
+}
+else
+{
+    <div class="row" style="margin-bottom:12px">
+        <button class="btn @(_mode == "in" ? "accent" : "")" @onclick='() => Mode("in")'>@L.T("Entrar")</button>
+        <button class="btn @(_mode == "up" ? "accent" : "")" @onclick='() => Mode("up")'>@L.T("Criar conta")</button>
+        <button class="btn @(_mode is "forgot" or "reset" ? "accent" : "")" @onclick='() => Mode("forgot")'>@L.T("Esqueci a senha")</button>
+    </div>
+    <div class="form">
+        @if (_mode == "up")
+        {
+            <input placeholder="@L.T("Nome de usuário")" @bind="_name" autocomplete="username" />
+        }
+        @if (_mode != "reset")
+        {
+            <input type="email" placeholder="@L.T("E-mail")" @bind="_email" autocomplete="email" />
+        }
+        @if (_mode == "reset")
+        {
+            <div class="small dim">@L.T("Abra o e-mail que enviamos e copie o código (ou o link inteiro) aqui.")</div>
+            <input placeholder="@L.T("Código de recuperação")" @bind="_code" />
+        }
+        @if (_mode != "forgot")
+        {
+            <input type="password" placeholder="@(_mode == "reset" ? L.T("Nova senha") : L.T("Senha"))" @bind="_password"
+                   autocomplete="@(_mode == "in" ? "current-password" : "new-password")" />
+        }
+        <button class="btn accent" disabled="@_busy" @onclick="Go">@(_mode switch { "up" => L.T("Criar conta"), "forgot" => L.T("Enviar código"), "reset" => L.T("Trocar senha"), _ => L.T("Entrar") })</button>
+        @if (_mode == "forgot")
+        {
+            <a href="account" @onclick:preventDefault @onclick='() => Mode("reset")' class="small">@L.T("Já tenho o código")</a>
+        }
+    </div>
+}
+@if (_msg.Length > 0) { <p class="@(_bad ? "bad" : "good")">@_msg</p> }
+</div>
+
+@code {
+    string _mode = "in", _name = "", _email = "", _password = "", _code = "", _msg = "";
+    bool _busy, _bad;
+
+    void Out() { Account.SignOut(); _bad = false; _msg = L.T("Você saiu da conta. O progresso continua neste aparelho."); }
+
+    void Mode(string m) { _mode = m; _msg = ""; }
+
+    async Task SyncNow()
+    {
+        _busy = true;
+        bool ok = await Account.Current!.Sync();
+        _busy = false; _bad = !ok;
+        _msg = ok ? L.T("Progresso sincronizado.") : L.T("Não foi possível sincronizar agora. Tente mais tarde.");
+    }
+
+    async Task Go()
+    {
+        _busy = true; _msg = ""; _bad = false;
+        try
+        {
+            switch (_mode)
+            {
+                case "up": await Account.SignUp(_name, _email, _password); _msg = L.T("Conta criada! Seu progresso agora fica salvo na nuvem."); break;
+                case "in": await Account.SignIn(_email, _password); _msg = L.T("Pronto, você entrou. Progresso sincronizado."); break;
+                case "forgot": await Account.SendRecovery(_email); _mode = "reset"; _msg = L.T("Enviamos um e-mail com o código de recuperação."); break;
+                case "reset": await Account.ResetPassword(_code, _password); _mode = "in"; _msg = L.T("Senha trocada. Agora é só entrar."); break;
+            }
+            _password = "";
+        }
+        catch (AccountException e) { _msg = e.Message; _bad = true; }
+        _busy = false;
+    }
+}
